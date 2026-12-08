@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "recipe_id": "tarte",
+  "label": "TARTE structural encoder",
+  "files": [
+    {
+      "repository": "inria-soda/tarte",
+      "revision": "9bd9e865d3b7b54837d6004f511d9ad29c669afd",
+      "filename": "tarte_pretrained_configs.json",
+      "sha256": "17dd59b69a89654c93cf27e939c67fa941ed134bb5dba221825a7e855011b099",
+      "size_bytes": 484
+    },
+    {
+      "repository": "inria-soda/tarte",
+      "revision": "9bd9e865d3b7b54837d6004f511d9ad29c669afd",
+      "filename": "tarte_pretrained_weights.pt",
+      "sha256": "7cfe399618c78439b99d0726180a98b2d4f7262f4dc549fceae3978b1b76cd86",
+      "size_bytes": 101856962
+    },
+    {
+      "repository": "hi-paris/fastText",
+      "revision": "96f36288c269c029268ee44f370791679a906117",
+      "filename": "cc.en.300.bin",
+      "sha256": "14c7167b130056944cbdc37b7451f055867fe9a4e3fed3bbc1ecc0e74f6763ca",
+      "size_bytes": 7237176312
+    }
+  ],
+  "benchmark_source": "shared tarte/approach.py and bundled tarte_ai from the verified TEmBed checkout",
+  "device": "cpu",
+  "layer_index": "all",
+  "embedding_dimension": 768,
+  "natural_language_query_alignment": false,
+  "licenses": {
+    "tarte_model_card": "MIT",
+    "tarte_source": "BSD-3-Clause",
+    "fasttext_vectors": "CC-BY-SA-3.0",
+    "fasttext_terms_source": "https://fasttext.cc/docs/en/crawl-vectors.html"
+  },
+  "note": "FastText mirror card says MIT; original pretrained-vector terms retained separately."
+}

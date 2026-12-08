@@ -1,0 +1,40 @@
+# Third-party attribution and artifact terms
+
+Copyright 2026 TEmBed Studio contributors
+
+Studio's original code and documentation are covered by the repository's [Apache 2.0 license](../LICENSE). It does not replace the terms of the components below. Existing copyright/license notices in dependency source remain intact. This map identifies sources and recorded terms; it is informational and does not alter any component's license terms or grant redistribution rights.
+
+## Bundled third-party source
+
+TARTE-AI, © 2024–2025 The TARTE-AI developers, is bundled within the benchmark at `approaches/benchmark_approaches_src/tarte/tarte-ai`. Its [BSD 3-Clause license](../approaches/benchmark_approaches_src/tarte/tarte-ai/LICENSE.txt) and copyright notice remain authoritative for that code.
+
+Python and frontend packages are installed separately from the locks; each keeps its own license. This source release does not redistribute a Python environment or `node_modules`. A binary/environment distribution must collect notices for the packages it actually contains.
+
+## Downloaded checkpoints and pretrained vectors
+
+The exact revisions, files, and SHA-256 values are in [models.json](manifests/models.json), [native-predictor.json](manifests/native-predictor.json), and [structural-model.json](manifests/structural-model.json). These files are downloaded during preparation and excluded from source Git.
+
+| Artifact | Recorded source terms |
+| --- | --- |
+| [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | Apache 2.0, as recorded in its model card/manifest |
+| [E5-base-v2](https://huggingface.co/intfloat/e5-base-v2) | MIT, as recorded in its model card/manifest |
+| [Granite embedding English R2](https://huggingface.co/ibm-granite/granite-embedding-english-r2) | Apache 2.0, as recorded in its model card/manifest |
+| [TabDPT](https://huggingface.co/Layer6/TabDPT) | Apache 2.0, as recorded in its model card/manifest |
+| [TARTE checkpoint/configuration](https://huggingface.co/inria-soda/tarte) | MIT in the model card; distinct from the BSD-licensed implementation |
+| FastText `cc.en.300.bin` | Original pretrained-vector terms are **CC BY-SA 3.0**, according to the [official FastText distribution](https://fasttext.cc/docs/en/crawl-vectors.html). Studio downloads a byte-pinned `hi-paris/fastText` mirror; the mirror's MIT card does not replace the original vector terms. |
+
+FastText attribution: Edouard Grave, Piotr Bojanowski, Prakhar Gupta, Armand Joulin, and Tomas Mikolov, *Learning Word Vectors for 157 Languages*, LREC 2018. Keep source attribution and applicable notices if distributing vectors or derived artifacts.
+
+
+## Downloaded data and evaluation provenance
+
+Exact acquisition URLs, hashes, and terms references are in [sources.lock.json](studio_data/sources.lock.json); authored scenario specifications describe protocols and generated runtime manifests record preparation and splits. Downloading data for a local run is separate from publishing a data bundle.
+
+| Data | Source and recorded terms |
+| --- | --- |
+| BIRD airline, book publishing, shipping databases | [BIRD project](https://bird-bench.github.io/) distribution is CC BY-SA 4.0; Studio uses the pinned `prem-research/birdbench` mirror. Retain original project/source attribution and examine individual-source terms when redistributing. |
+| Amazon–Google matching records and labels | [DeepMatcher structured dataset release](https://github.com/anhaidgroup/deepmatcher/blob/master/Datasets.md), with original split annotations. No explicit redistribution grant was verified in the downloaded archive/index. Keep the data outside source Git; review the original dataset terms before distributing a bundle. The DeepMatcher software license is not automatically a dataset license. |
+| Diamonds, OpenML dataset 46923 version 9 | [OpenML metadata](https://www.openml.org/d/46923) records **MIT License**, identifies the original ggplot2 data, and credits curation to the TabArena team. The byte-pinned metadata is acquired with the data. Retain the original source/citation; metadata is not a Studio-issued grant. |
+| Diamonds repeat 0/fold 0 split | Published [TabArena](https://github.com/autogluon/tabarena) task 363631 artifact, used only for split IDs and target cross-checking. Studio does not use its model predictions. See [data provenance](docs/data-provenance.md) for recovery and verification after the original OpenML split endpoint failed. |
+
+Diamonds citation: Hadley Wickham, *ggplot2: Elegant Graphics for Data Analysis*, Springer, 2016. BIRD, DeepMatcher, TabArena, and model research citations are collected in the [research bibliography](docs/references.bib).

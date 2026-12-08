@@ -1,0 +1,29 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.venv-*/
+node_modules/
+dist/
+coverage/
+artifacts/
+.cache/
+playwright-report/
+test-results/
+tmp/
+# Paper, personal recordings, and internal archives belong in the research repo.
+output/
+video/
+docs/demo-paper/
+docs/evidence/
+docs/status/
+history/
+archives/
+# Local instructions and release drafts are maintained outside public source.
+/AGENTS.md
+pr-title.*
+pr-body.*

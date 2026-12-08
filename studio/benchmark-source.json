@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "name": "table-representation-evals",
+  "url": "https://github.com/IBM/table-representation-evals.git",
+  "path": "..",
+  "adapter_version": "0.2.0",
+  "reviewed_base_commit": "e1068dab4db2863393c4f40015f2c9952d9b37e0",
+  "identity_policy": "Record repository revision; validate benchmark source content independently of Studio UI, documentation, and generated artifacts."
+}

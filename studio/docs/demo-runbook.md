@@ -1,0 +1,44 @@
+# Demo runbook
+
+This five-minute tour explores the three scenarios in a prepared local Studio installation. For a first installation, follow [installation](installation.md); for an untimed introduction, see [Getting Started](getting-started.md).
+
+## Start the local application
+
+From the TEmBed repository root, verify the prepared assets and start Studio:
+
+```sh
+python3 studio/scripts/studio.py prepare --offline --skip-training
+python3 studio/scripts/studio.py check --models
+python3 studio/scripts/studio.py run
+```
+
+Open <http://127.0.0.1:8000/>. Add `--structural` to the first two commands if TARTE is installed. Offline preparation verifies existing files; missing assets require an online preparation run.
+
+Run one example in each desired scenario to load its workers and indexes. TARTE also loads a large FastText file. Keep cold-start and warm timings distinct when comparing performance. Inspect `/api/health` and `/api/capabilities` for unavailable data or models. Run `python3 studio/scripts/studio.py evaluate` beforehand if the tour includes measured-budget selection; add `--structural` for the optional structural study.
+
+## Five-minute tour
+
+| Time | Interaction | What to notice |
+| --- | --- | --- |
+| 0:00–0:30 | Show the three tasks; briefly open the representation primer | A representation preserves some information for a task. The primer uses clearly marked teaching examples. |
+| 0:30–1:35 | **Find the right data**: execute a guided query, inspect table/column/value scope, then enter a fresh phrase | Inspect actual candidates and model inputs. A truncated input can contain less information than the visible table. Labels for a guided query do not automatically apply to an edited query. |
+| 1:35–2:35 | Switch to **Challenge**; reorder whole records, then shuffle a varying column; compare available exact, semantic, and TARTE recipes | Reordering records preserves associations. Moving individual values can change them. Exact equality, model similarity, and a read-only count answer different questions. |
+| 2:35–3:30 | **Match the same product**: retrieve candidates for a listing, compare attributes, and inspect annotations | Similar descriptions can denote different products. Scores are not identity probabilities, and unannotated pairs remain unknown. |
+| 3:30–4:25 | **Predict a value**: compare the three pipelines on a held-out diamond, inspect aggregate RMSE, then edit carat | The target is excluded from model inputs. An edited record has no observed price, so its prediction has no measured error. |
+| 4:25–5:00 | Inspect selection and cost evidence, export the recipe and trace, then replay | The saved experiment identifies data, source, checkpoint, preprocessing, candidate scope, and cache state. Results describe the declared workload and machine. |
+
+Use the observed outcome, including ties or failures; no recipe is guaranteed to win every case. The analytics selector includes airline, publishing, and shipping data. Opening explanations or the primer preserves the current experiment.
+
+## Inspect the same experiment more closely
+
+Open **Inspect evidence** to examine serialized text and token coverage, candidate IDs and source coordinates, annotation scope, transformation seeds and changed cells, preprocessing and split identity, development selection, and phase timings. A tiny positive structural triplet margin is a strict triplet pass, not a robust integrity certificate. An unchanged count for one query does not establish whole-table equality.
+
+Change recipes, header/value serialization, candidate source restriction, or the measured warm budget to explore their effect. A budget constrains selection using local measurements; it is not an end-to-end deadline. See the [scenario briefs](../scenarios/README.md) for task-specific interpretation.
+
+## Replay and recovery
+
+- **Replay** recomputes the saved request after checking compatible provenance. Submitting an identical request can instead produce a **Cached** result. Both states are explicit.
+- **Cancel** is cooperative: an in-flight native model call may finish before cancellation completes.
+- If a worker fails, inspect its trace and error. Restart the server to reset workers. Run history remains in `studio/artifacts/studio/runs.sqlite3`, or the configured artifact location.
+- For missing or invalid assets, run the relevant preparation command with network access, then restart. Check the tour with networking disabled before relying on offline operation.
+- For source drift, follow the reported preparation or replay guidance. Deliberate source experiments require explicit development mode; bootstrap does not discard changes. See [troubleshooting](troubleshooting.md) and [migration](migration.md).

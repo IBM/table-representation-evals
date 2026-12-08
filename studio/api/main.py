@@ -1,0 +1,213 @@
+"""FastAPI application serving the local Studio UI and execution endpoints."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from asyncio import CancelledError, sleep as _pause
+import json
+import hashlib
+from pathlib import Path
+import re
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+
+from api import data
+from api.engine import Engine, ReplayConflict, VERSION, capabilities
+from api.models import RunRequest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def wait_for_run(engine, run, response, wait):
+    """Waiting HTTP clients do not own the execution thread or job lifetime."""
+    try:
+        while wait and run["status"] in {"queued", "running"}:
+            await _pause(.05)
+            run = engine.store.get(run["id"])
+    except CancelledError:
+        engine.cancel(run["id"])
+        return JSONResponse(status_code=503, content={
+            "detail": "The waiting request was interrupted during shutdown. Its run has been asked to cancel.",
+            "run_id": run["id"], "status": "cancellation_requested"})
+    response.status_code = 202 if run["status"] in {"queued", "running"} else 200
+    response.headers["Cache-Control"] = "no-store"
+    return run
+
+
+def create_app(engine: Engine | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(application):
+        from workers.processes import allow_workers, stop_all_workers
+        allow_workers()
+        application.state.engine = engine or Engine()
+        try:
+            yield
+        finally:
+            application.state.engine.close(wait=False)
+            stop_all_workers()
+            application.state.engine.close()
+            # Embedding hosts and TestClient may start another app or call the
+            # standalone worker facade after this lifespan has fully drained.
+            allow_workers()
+
+    application = FastAPI(title="TEmBed Studio", version=VERSION, lifespan=lifespan,
+                          telemetry={"tracing": False, "metrics": False, "logs": False, "operation_spans": False, "auto_configure": False},
+                          description="Local, reproducible experiments over tabular representations.")
+
+    @application.exception_handler(data.DataUnavailable)
+    async def unavailable_handler(request, exc):
+        return JSONResponse(status_code=503, content={"detail": str(exc), "status": "unavailable"})
+
+    @application.exception_handler(ReplayConflict)
+    async def replay_conflict_handler(request, exc):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+    @application.exception_handler(ValueError)
+    async def value_error_handler(request, exc):
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    def current(request: Request) -> Engine:
+        return request.app.state.engine
+
+    def load(request: Request, scenario_id: str):
+        if scenario_id not in data.SCENARIOS:
+            raise HTTPException(404, "Unknown scenario.")
+        return current(request).data_loader(scenario_id)
+
+    def run_or_404(request: Request, run_id: str):
+        run = current(request).store.get(run_id)
+        if not run:
+            raise HTTPException(404, "Run not found.")
+        return run
+
+    @application.get("/api/health")
+    def health(request: Request):
+        runtime_status, runtime_reason = "verified", None
+        try:
+            current(request)._assert_runtime_unchanged()
+        except ReplayConflict as exc:
+            runtime_status, runtime_reason = "restart_required", str(exc)
+        statuses = {}
+        for sid in data.SCENARIOS:
+            try:
+                load(request, sid)
+                statuses[sid] = "ready"
+            except data.DataUnavailable as exc:
+                statuses[sid] = {"status": "unavailable", "reason": str(exc)}
+        return {"status": "ok" if runtime_status == "verified" else "restart_required", "version": VERSION, "benchmark": current(request)._benchmark,
+                "runtime_integrity": {"status": runtime_status, "reason": runtime_reason},
+                "data_status": statuses, "workers": [{"id": r["id"], "available": r["available"], "reason": r.get("reason")} for r in capabilities()]}
+
+    @application.get("/api/capabilities")
+    def get_capabilities():
+        return {"recipes": capabilities(), "operations": ["search", "compare", "predict"], "trace_schema_version": "1.1"}
+
+    @application.get("/api/scenarios")
+    def scenarios(request: Request):
+        items = []
+        for sid in data.SCENARIOS:
+            try:
+                items.append(data.summary(sid, load(request, sid)))
+            except data.DataUnavailable as exc:
+                items.append(data.summary(sid, error=str(exc)))
+        return {"scenarios": items}
+
+    @application.get("/api/scenarios/{scenario_id}")
+    def scenario_detail(request: Request, scenario_id: str):
+        payload = load(request, scenario_id)
+        result = data.detail(scenario_id, payload)
+        if scenario_id == "prediction-readiness":
+            result["metadata"] = dict(result["metadata"], target_column=result["metadata"].get("target_column", result["metadata"].get("target", "price")))
+        return result
+
+    @application.get("/api/scenarios/{scenario_id}/records")
+    def records(request: Request, scenario_id: str, table_id: str | None = None,
+                offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=500)):
+        payload = load(request, scenario_id)
+        tables = [data.get_table(payload, table_id)] if table_id else payload["tables"]
+        rows = [dict(r, id=str(r["id"]), table_id=t["id"], label=str(r.get("label", next(iter(r["values"].values()), r["id"]))))
+                for t in tables for r in t["rows"]]
+        return {"records": rows[offset:offset + limit], "total": len(rows), "offset": offset, "limit": limit}
+
+    @application.get("/api/scenarios/{scenario_id}/records/{record_id:path}")
+    def record(request: Request, scenario_id: str, record_id: str, table_id: str | None = None):
+        table, item = data.get_record(load(request, scenario_id), record_id, table_id)
+        return dict(item, table_id=table["id"])
+
+    @application.post("/api/runs")
+    async def execute(request: Request, body: RunRequest, response: Response, wait: bool = False):
+        engine = current(request)
+        run = await run_in_threadpool(engine.submit, body, wait=False)
+        return await wait_for_run(engine, run, response, wait)
+
+    @application.get("/api/runs")
+    def recent_runs(request: Request, limit: int = Query(default=20, ge=1, le=100)):
+        return {"runs": current(request).store.recent(limit)}
+
+    @application.get("/api/runs/{run_id}")
+    def get_run(request: Request, run_id: str, response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return run_or_404(request, run_id)
+
+    @application.post("/api/runs/{run_id}/cancel")
+    def cancel_run(request: Request, run_id: str):
+        run_or_404(request, run_id)
+        return current(request).cancel(run_id)
+
+    @application.post("/api/runs/{run_id}/replay")
+    async def replay_run(request: Request, run_id: str, response: Response, wait: bool = False):
+        run_or_404(request, run_id)
+        engine = current(request)
+        run = await run_in_threadpool(engine.replay, run_id, wait=False)
+        return await wait_for_run(engine, run, response, wait)
+
+    @application.get("/api/runs/{run_id}/export")
+    def export_run(request: Request, run_id: str):
+        run = run_or_404(request, run_id)
+        return Response(content=json.dumps(run, indent=2, ensure_ascii=False, allow_nan=False), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="tembed-run-{run["id"]}.json"', "Cache-Control": "no-store"})
+
+    @application.get("/api/runs/{run_id}/recipe")
+    def export_recipe(request: Request, run_id: str):
+        run = run_or_404(request, run_id)
+        recipe = {"schema_version": run["schema_version"], "source_run": run["id"], "request": run["request"],
+                  "selection": run["selection"], "provenance": run["provenance"],
+                  "replay": {"method": "POST", "path": f'/api/runs/{run["id"]}/replay'},
+                  "limitations": "Recipe selection applies only to the declared measured workload; timings are device and cache-state dependent."}
+        return JSONResponse(recipe, headers={"Content-Disposition": f'attachment; filename="tembed-recipe-{run["id"]}.json"'})
+
+    @application.get("/api/inputs/{content_hash}")
+    def get_input_artifact(request: Request, content_hash: str):
+        if not re.fullmatch(r"[a-f0-9]{64}", content_hash):
+            raise HTTPException(404, "Input artifact not found.")
+        path = current(request).artifact_root / "inputs" / f"{content_hash}.json"
+        if not path.is_file():
+            raise HTTPException(404, "Input artifact not found.")
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != content_hash:
+            raise data.DataUnavailable("Input evidence failed its content hash check. Recompute the run to regenerate the artifact.")
+        return Response(content=content, media_type="application/json", headers={
+            "Content-Disposition": f'attachment; filename="tembed-inputs-{content_hash}.json"', "Cache-Control": "no-store"})
+
+    application.mount("/docs/primers", StaticFiles(directory=ROOT / "docs/primers", html=True), name="primers")
+    application.mount("/docs", StaticFiles(directory=ROOT / "docs", html=True), name="studio-docs")
+    application.mount("/scenarios", StaticFiles(directory=ROOT / "scenarios", html=True), name="scenario-docs")
+    application.mount("/assets", StaticFiles(directory=ROOT / "ui/dist/assets", check_dir=False), name="ui-assets")
+
+    @application.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Unknown API route.")
+        index = ROOT / "ui/dist/index.html"
+        if not index.exists():
+            return JSONResponse(status_code=503, content={"detail": "The Studio frontend is not built yet. Run npm run build in ui/. API documentation is at /docs."})
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+    return application
+
+
+app = create_app()

@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "kind": "scenario_specification",
+  "scenario_id": "catalog-matching",
+  "benchmark_source": "../../benchmark-source.json",
+  "dataset": {
+    "dataset": "Amazon–Google structured product matching",
+    "version": "DeepMatcher2018 experimental archive; SHA-pinned",
+    "license": "Original dataset terms; no explicit data license declared in the upstream archive/index",
+    "license_url": "https://github.com/anhaidgroup/deepmatcher/blob/master/Datasets.md",
+    "candidate_scope": "All 4589 combined source rows, excluding self at query time; cross-source filtering is a separate declared scope.",
+    "attributes": [
+      "title",
+      "manufacturer",
+      "price"
+    ],
+    "label_counts": {
+      "train": 6874,
+      "valid": 2293,
+      "test": 2293
+    },
+    "limitations": [
+      "Unannotated pairs are unknown, not proven negatives.",
+      "The structured release excludes long descriptions and preserves only title, manufacturer and price.",
+      "The experimental source sides compactly represent original records; do not assume every source-side identity is the untouched retailer export.",
+      "Archive/data redistribution rights should be confirmed before a public artifact release; local acquisition retains upstream attribution."
+    ]
+  },
+  "preparation": {
+    "source_lock": "../../studio_data/sources.lock.json",
+    "source_ids": [
+      "amazon-google"
+    ],
+    "generated_manifest": "<data_root>/prepared/catalog-matching/manifest.json",
+    "artifact_paths": "Relative to the generated manifest directory."
+  },
+  "note": "Authored scenario specification. Preparation state, artifact hashes and measured recipes are generated outside source Git; this file does not assert local availability or completed measurements."
+}

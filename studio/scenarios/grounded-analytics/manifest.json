@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "kind": "scenario_specification",
+  "scenario_id": "grounded-analytics",
+  "benchmark_source": "../../benchmark-source.json",
+  "dataset": {
+    "dataset": "BIRD train, three real database slices",
+    "version": "2023-07 train / mirror 4d033eb86e648b20a6cad11fe1c51b46cc0e185d",
+    "license": "CC BY-SA 4.0 (BIRD project terms)",
+    "license_url": "https://bird-bench.github.io/",
+    "candidate_scope": "19 declared tables across airline, publishing and shipping; projections and bounded row samples shown per table",
+    "sample_policy": "Airlines: August13 route-stratified, max8 records for each of four declared routes. Other tables: first32 rowids, with explicit projections and airport lookup slice. Frozen before transformations.",
+    "limitations": [
+      "This is a custom demo corpus, not the full BIRD/TARGET benchmark.",
+      "Source annotations label subsets of fields; full-query target recovery is not claimed.",
+      "Published source tables can themselves contain example data; these are authentic BIRD bytes, not Studio-generated records.",
+      "No arbitrary text-to-SQL; only user-confirmed read-only count witnesses."
+    ],
+    "source_annotation_crosswalk": {
+      "airline_flight": {
+        "sqlite_rowid": 275314,
+        "scheduled_departure": 1719,
+        "actual_departure": 1722,
+        "verified_from_database": true,
+        "used_to_construct_serving_index": false
+      }
+    }
+  },
+  "preparation": {
+    "source_lock": "../../studio_data/sources.lock.json",
+    "source_ids": [
+      "airline",
+      "book_publishing_company",
+      "shipping"
+    ],
+    "generated_manifest": "<data_root>/prepared/grounded-analytics/manifest.json",
+    "artifact_paths": "Relative to the generated manifest directory."
+  },
+  "note": "Authored scenario specification. Preparation state, artifact hashes and measured recipes are generated outside source Git; this file does not assert local availability or completed measurements."
+}
