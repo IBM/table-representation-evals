@@ -10,6 +10,7 @@ import hashlib
 import importlib
 from importlib.metadata import PackageNotFoundError, version
 import json
+import logging
 import os
 from pathlib import Path
 import platform
@@ -28,6 +29,7 @@ from integration.tembed.source import SOURCE_EXCLUDES
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LOGGER = logging.getLogger(__name__)
 VERSION = "0.3.0"
 RUNTIME_PATHS = ("api", "workers", "integration", "studio_data", "requirements.lock",
                  "requirements-structural.lock", "benchmark-source.json", "manifests", "scenarios")
@@ -105,15 +107,19 @@ def capabilities() -> list[dict]:
     try:
         from workers.encoders import available_recipes
         for spec in available_recipes():
+            reason = None if spec.get("available") else "The pinned checkpoint is unavailable or invalid. Check the Studio server log and run scripts/prepare_models.py."
+            if spec.get("reason"):
+                LOGGER.warning("Encoder %s is unavailable: %s", spec["id"], spec["reason"])
             result.append({"id": spec["id"], "label": spec.get("label", spec.get("name", spec["id"])),
                            "kind": "embedding", "available": spec.get("available", False),
                            "operations": ["search", "compare"], "levels": ["table", "column", "cell", "row", "workflow"],
                            "description": spec.get("description", "Pinned neural text encoder with visible input coverage."),
-                           "metadata": spec, "reason": None if spec.get("available") else "The pinned checkpoint is not installed."})
+                           "metadata": {**spec, "reason": reason}, "reason": reason})
     except Exception as exc:
+        LOGGER.warning("Encoder availability check failed", exc_info=exc)
         result.append({"id": "minilm", "label": "MiniLM", "kind": "embedding", "available": False,
                        "operations": ["search", "compare"], "levels": ["table", "column", "cell", "row", "workflow"],
-                       "description": "Pinned semantic text encoder.", "reason": str(exc)})
+                       "description": "Pinned semantic text encoder.", "reason": "Encoder availability could not be verified. Check the Studio server log and prepare the pinned models."})
     try:
         from workers.structural import recipe_metadata as structural_metadata
         spec = structural_metadata("tarte")
@@ -128,10 +134,11 @@ def capabilities() -> list[dict]:
             result.append(dict(spec, kind="predictor", operations=["predict"], levels=["row"],
                                label=spec.get("label", spec["id"]), available=spec.get("available", False)))
     except (ImportError, FileNotFoundError, data.DataUnavailable) as exc:
+        LOGGER.warning("Prediction artifact availability check failed", exc_info=exc)
         for rid, label in (("raw-xgb", "Raw features + XGBoost"), ("minilm-xgb", "MiniLM + XGBoost"), ("tabdpt", "Native TabDPT")):
             result.append({"id": rid, "label": label, "kind": "predictor", "available": False,
                            "operations": ["predict"], "levels": ["row"], "description": "Fitted prediction pipeline.",
-                           "reason": f"The fitted prediction artifact is unavailable: {exc}"})
+                           "reason": "The fitted prediction artifact is unavailable. Check the Studio server log and prepare or refit the pipeline."})
     return result
 
 

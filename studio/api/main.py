@@ -73,7 +73,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @application.exception_handler(ReplayConflict)
     async def replay_conflict_handler(request, exc):
-        return JSONResponse(status_code=409, content={"detail": str(exc)})
+        LOGGER.warning("Run source or artifact identity conflict", exc_info=exc)
+        return JSONResponse(status_code=409, content={"detail":
+            "The current source, configuration, or artifacts do not match this run. "
+            "Check the Studio server log; restore the recorded inputs or restart Studio and start a new run."})
 
     @application.exception_handler(ValueError)
     async def value_error_handler(request, exc):
@@ -99,7 +102,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         try:
             current(request)._assert_runtime_unchanged()
         except ReplayConflict as exc:
-            runtime_status, runtime_reason = "restart_required", str(exc)
+            LOGGER.warning("Studio runtime integrity check failed", exc_info=exc)
+            runtime_status, runtime_reason = "restart_required", (
+                "Studio source or configuration changed or could not be verified. "
+                "Check the Studio server log and restart Studio with the intended checkout.")
         statuses = {}
         for sid in data.SCENARIOS:
             try:

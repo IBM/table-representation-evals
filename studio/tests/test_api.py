@@ -253,6 +253,45 @@ class BackendTests(unittest.TestCase):
                 self.assertIn("Studio server log", response.text)
             self.assertIn(private_detail, "\n".join(diagnostics.output))
 
+    def test_capability_http_responses_hide_nested_and_caught_exception_details(self):
+        private_detail = "Cannot read /private/studio/checkpoint: private-test-token"
+        for encoder_failure in (True, False):
+            with self.subTest(encoder_failure=encoder_failure):
+                encoder_result = {"side_effect": RuntimeError(private_detail)} if encoder_failure else {
+                    "return_value": [{"id": "minilm", "available": False, "reason": private_detail}]}
+                with patch("workers.encoders.available_recipes", **encoder_result), \
+                     patch("workers.structural.recipe_metadata", return_value={"available": False}), \
+                     patch("api.engine.prediction_module", side_effect=FileNotFoundError(private_detail)), \
+                     TestClient(create_app(self.engine)) as client:
+                    with self.assertLogs("api.engine", level="WARNING") as diagnostics:
+                        health = client.get("/api/health")
+                        capabilities = client.get("/api/capabilities")
+                for response in (health, capabilities):
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("/private/studio", response.text)
+                    self.assertNotIn("private-test-token", response.text)
+                    self.assertIn("Studio server log", response.text)
+                unavailable = [item for item in capabilities.json()["recipes"] if item["id"] in {"minilm", "raw-xgb", "minilm-xgb", "tabdpt"}]
+                self.assertEqual(len(unavailable), 4)
+                self.assertTrue(all(not item["available"] and item["reason"] for item in unavailable))
+                self.assertIn(private_detail, "\n".join(diagnostics.output))
+
+    def test_runtime_conflicts_keep_exception_details_out_of_http_responses(self):
+        private_detail = "Cannot verify /private/studio/source: private-test-token"
+        with patch("api.main.capabilities", test_capabilities), TestClient(create_app(self.engine)) as client:
+            with patch.object(self.engine, "_assert_runtime_unchanged", side_effect=ReplayConflict(private_detail)), \
+                 self.assertLogs("api.main", level="WARNING") as diagnostics:
+                health = client.get("/api/health")
+                run = client.post("/api/runs", json=self.request().model_dump())
+            self.assertEqual(health.status_code, 200)
+            self.assertEqual(health.json()["runtime_integrity"]["status"], "restart_required")
+            self.assertEqual(run.status_code, 409)
+            for response in (health, run):
+                self.assertNotIn("/private/studio", response.text)
+                self.assertNotIn("private-test-token", response.text)
+                self.assertIn("Studio server log", response.text)
+            self.assertIn(private_detail, "\n".join(diagnostics.output))
+
 
 class TransformTests(unittest.TestCase):
     def test_reordering_preserves_typed_duplicate_records(self):
