@@ -14,7 +14,7 @@ import numpy as np
 
 from fastapi.testclient import TestClient
 
-from api import retrieval, transforms
+from api import data, retrieval, transforms
 from api.engine import Engine, ReplayConflict
 from api.main import create_app
 from api.models import RunRequest
@@ -229,6 +229,29 @@ class BackendTests(unittest.TestCase):
             self.assertEqual(export.json()["provenance"], result["provenance"])
             self.assertIn("attachment", export.headers["content-disposition"])
             self.assertEqual(client.get("/api/runs/missing").status_code, 404)
+
+    def test_unavailable_http_responses_keep_exception_details_in_server_logs(self):
+        private_detail = "Cannot read /private/studio/credentials.json: private-test-token"
+        def unavailable(scenario_id):
+            raise data.DataUnavailable(private_detail)
+        self.engine.data_loader = unavailable
+        with patch("api.main.capabilities", test_capabilities), TestClient(create_app(self.engine)) as client:
+            with self.assertLogs("api.main", level="WARNING") as diagnostics:
+                health = client.get("/api/health")
+                scenarios = client.get("/api/scenarios")
+                detail = client.get("/api/scenarios/grounded-analytics")
+                run = client.post("/api/runs", json=self.request().model_dump())
+            self.assertEqual(health.status_code, 200)
+            self.assertTrue(all(value["status"] == "unavailable" for value in health.json()["data_status"].values()))
+            self.assertEqual(scenarios.status_code, 200)
+            self.assertTrue(all(item["data_status"] == "unavailable" for item in scenarios.json()["scenarios"]))
+            for response in (detail, run):
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()["status"], "unavailable")
+            for response in (health, scenarios, detail, run):
+                self.assertNotIn(private_detail, response.text)
+                self.assertIn("Studio server log", response.text)
+            self.assertIn(private_detail, "\n".join(diagnostics.output))
 
 
 class TransformTests(unittest.TestCase):

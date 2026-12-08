@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from asyncio import CancelledError, sleep as _pause
 import json
 import hashlib
+import logging
 from pathlib import Path
 import re
 
@@ -20,6 +21,14 @@ from api.models import RunRequest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LOGGER = logging.getLogger(__name__)
+
+
+def unavailable_detail(exc: data.DataUnavailable) -> str:
+    """Keep local exception details in server diagnostics, outside HTTP responses."""
+    LOGGER.warning("Studio data or execution resources are unavailable", exc_info=exc)
+    return ("Required Studio data or execution resources are unavailable. "
+            "Check the Studio server log for details and preparation instructions.")
 
 
 async def wait_for_run(engine, run, response, wait):
@@ -60,7 +69,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @application.exception_handler(data.DataUnavailable)
     async def unavailable_handler(request, exc):
-        return JSONResponse(status_code=503, content={"detail": str(exc), "status": "unavailable"})
+        return JSONResponse(status_code=503, content={"detail": unavailable_detail(exc), "status": "unavailable"})
 
     @application.exception_handler(ReplayConflict)
     async def replay_conflict_handler(request, exc):
@@ -97,7 +106,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 load(request, sid)
                 statuses[sid] = "ready"
             except data.DataUnavailable as exc:
-                statuses[sid] = {"status": "unavailable", "reason": str(exc)}
+                statuses[sid] = {"status": "unavailable", "reason": unavailable_detail(exc)}
         return {"status": "ok" if runtime_status == "verified" else "restart_required", "version": VERSION, "benchmark": current(request)._benchmark,
                 "runtime_integrity": {"status": runtime_status, "reason": runtime_reason},
                 "data_status": statuses, "workers": [{"id": r["id"], "available": r["available"], "reason": r.get("reason")} for r in capabilities()]}
@@ -113,7 +122,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             try:
                 items.append(data.summary(sid, load(request, sid)))
             except data.DataUnavailable as exc:
-                items.append(data.summary(sid, error=str(exc)))
+                items.append(data.summary(sid, error=unavailable_detail(exc)))
         return {"scenarios": items}
 
     @application.get("/api/scenarios/{scenario_id}")

@@ -4,6 +4,8 @@ Studio is a local research demonstration. The launcher binds to `127.0.0.1`; it 
 
 Pinned sources, hashes, and provenance checks detect identity changes. They are not a security audit of every dependency/artifact. Only load models and fitted artifacts from trusted sources, and keep private data out of public reports.
 
+Data availability responses direct you to the Studio server log for diagnostics. The log retains the underlying exception, which can include local paths or other private details; review it before sharing.
+
 ## Report a vulnerability privately
 
 Follow the enclosing project's [IBM security policy](https://github.com/IBM/.github/blob/main/SECURITY.md). It describes private reporting through GitHub and the IBM Product Security Incident Response Team (PSIRT). Do not report vulnerabilities through public issues.
