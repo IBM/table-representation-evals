@@ -3,6 +3,7 @@
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from studio_data.contracts import IDENTIFIER_PATTERN
 
 
 Scalar = str | int | float | bool | None
@@ -28,7 +29,7 @@ class Witness(BaseModel):
 
 class RunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    scenario_id: Literal["grounded-analytics", "catalog-matching", "prediction-readiness"]
+    scenario_id: str = Field(min_length=1, max_length=128, pattern=IDENTIFIER_PATTERN)
     operation: Literal["search", "compare", "predict"]
     recipe_ids: list[str] = Field(default_factory=list, max_length=6)
     query: str = Field(default="", max_length=2048)
@@ -47,6 +48,8 @@ class RunRequest(BaseModel):
     feature_overrides: dict[str, Scalar] = Field(default_factory=dict, max_length=32)
     witness: Witness | None = None
     policy: Literal["fixed", "task_aware"] = "fixed"
+    evaluation_mode: Literal["annotated", "exploration"] = "annotated"
+    evaluation_split: Literal["development", "evaluation"] | None = None
     budget_ms: float | None = Field(default=None, gt=0, le=600000)
 
     @field_validator("recipe_ids")

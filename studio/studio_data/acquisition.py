@@ -57,6 +57,12 @@ def fetch_asset(asset: dict, *, offline: bool = False) -> Path:
     return path
 
 
-def acquire(*, offline: bool = False) -> dict[str, Path]:
+def acquire(*, offline: bool = False, source_ids: list[str] | None = None) -> dict[str, Path]:
     lock = json.loads((ROOT / "studio_data" / "sources.lock.json").read_text())
-    return {asset["id"]: fetch_asset(asset, offline=offline) for asset in lock["assets"]}
+    assets = {asset["id"]: asset for asset in lock["assets"]}
+    if len(assets) != len(lock["assets"]):
+        raise ValueError("Source lock contains duplicate source IDs.")
+    selected = list(assets) if source_ids is None else list(dict.fromkeys(source_ids))
+    if any(source_id not in assets for source_id in selected):
+        raise ValueError("Unknown source ID requested for acquisition.")
+    return {source_id: fetch_asset(assets[source_id], offline=offline) for source_id in selected}

@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import hashlib
+import copy
 import json
 import os
 from pathlib import Path
 
+from .registry import ScenarioIdentifiers, dataset_id, get_dataset
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = Path(os.environ.get("TEMBED_DATA_ROOT", ROOT / "artifacts" / "data")).resolve()
-SCENARIO_IDS = ("grounded-analytics", "catalog-matching", "prediction-readiness")
+SCENARIO_IDS = ScenarioIdentifiers()
 
 
 class DataUnavailable(RuntimeError):
@@ -34,15 +37,18 @@ def write_json(path: Path, value) -> None:
 
 
 def scenario_specification(scenario_id: str) -> dict:
-    """Read an authored scenario specification without requiring prepared data."""
-    if scenario_id not in SCENARIO_IDS:
-        raise ValueError(f"Unknown scenario: {scenario_id}")
-    path = ROOT / "scenarios" / scenario_id / "manifest.json"
+    """Resolve the dataset specification independently of scenario presentation."""
+    descriptor = get_dataset(scenario_id)
+    if descriptor["specification"] is not None:
+        return copy.deepcopy(descriptor["specification"])
+    path = (ROOT / descriptor["specification_path"]).resolve()
+    if not path.is_relative_to((ROOT / "scenarios").resolve()):
+        raise DataUnavailable("Dataset specification escapes the scenarios directory.")
     try:
         specification = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         raise DataUnavailable(f"{scenario_id} scenario specification is missing or unreadable.") from exc
-    if not isinstance(specification, dict) or specification.get("scenario_id") != scenario_id:
+    if not isinstance(specification, dict) or specification.get("scenario_id") != descriptor["id"]:
         raise DataUnavailable(f"{scenario_id} scenario specification has an invalid identity.")
     return specification
 
@@ -51,6 +57,8 @@ def scenario_sources(scenario_id: str) -> list[dict]:
     """Resolve declared source IDs from the single acquisition lock."""
     specification = scenario_specification(scenario_id)
     source_ids = specification.get("preparation", {}).get("source_ids")
+    if source_ids == [] and get_dataset(scenario_id)["origin"] in ("real_imported", "synthetic_constructed"):
+        return []
     if not isinstance(source_ids, list) or not source_ids or not all(isinstance(value, str) and value for value in source_ids):
         raise DataUnavailable(f"{scenario_id} must declare a nonempty list of preparation source IDs.")
     if len(set(source_ids)) != len(source_ids):
@@ -82,21 +90,43 @@ def benchmark_provenance() -> dict:
 
 
 def preparation_identity(scenario_id: str) -> dict:
-    if scenario_id not in SCENARIO_IDS:
-        raise ValueError(f"Unknown scenario: {scenario_id}")
+    descriptor = get_dataset(scenario_id)
+    return preparation_identity_for(descriptor, scenario_sources(scenario_id))
+
+
+def preparation_identity_for(descriptor: dict, sources: list[dict]) -> dict:
+    """Compute an identity before a newly validated package is published."""
+    if descriptor["specification_path"]:
+        specification_path = ROOT / descriptor["specification_path"]
+        specification_hash = sha256(specification_path)
+        specification = json.loads(specification_path.read_text())
+    else:
+        specification = descriptor["specification"]
+        specification_hash = canonical_hash(specification)
+    code_files = ["acquisition.py", "prepare.py", "store.py"]
+    format_id = specification.get("preparation", {}).get("format")
+    if descriptor["preparation_handler"] == "imported" or format_id == "record_csv_v1":
+        code_files.extend(["record_import.py", "contracts.py"])
+    if "regression" in descriptor["task_ids"]:
+        code_files.append("regression.py")
+    if descriptor["origin"] == "synthetic_constructed":
+        code_files.extend(["generation.py", "../workers/generation_worker.py", "../requirements-generation.lock"])
     return {
-        "scenario_specification_sha256": sha256(ROOT / "scenarios" / scenario_id / "manifest.json"),
-        "source_lock_sha256": sha256(ROOT / "studio_data" / "sources.lock.json"),
+        "scenario_specification_sha256": specification_hash,
+        "source_lock_sha256": canonical_hash(sources),
+        "dataset_contract_sha256": canonical_hash({
+            key: descriptor[key] for key in ("id", "version", "origin", "preparation_handler")
+        }),
         "preparation_code_sha256": canonical_hash({
             name: sha256(Path(__file__).resolve().parent / name)
-            for name in ("acquisition.py", "prepare.py", "store.py")
+            for name in code_files
         }),
     }
 
 
 def prepared_manifest(scenario_id: str) -> dict:
     """Read generated state; source-controlled manifests describe scenarios only."""
-    identity = preparation_identity(scenario_id)
+    scenario_id = dataset_id(scenario_id)
     path = DATA_ROOT / "prepared" / scenario_id / "manifest.json"
     try:
         manifest = json.loads(path.read_text())
@@ -104,6 +134,10 @@ def prepared_manifest(scenario_id: str) -> dict:
         raise DataUnavailable(f"{scenario_id} preparation manifest is missing or unreadable. Run python scripts/prepare_data.py.") from exc
     if manifest.get("schema_version") != 2 or manifest.get("scenario_id") != scenario_id:
         raise DataUnavailable("Unsupported preparation manifest. Prepare new artifacts; historical evidence is not migrated automatically.")
+    try:
+        identity = preparation_identity(scenario_id)
+    except DataUnavailable as exc:
+        raise DataUnavailable(f"{scenario_id} preparation specification changed; prepare and verify its data again.") from exc
     if manifest.get("preparation_identity") != identity:
         raise DataUnavailable(f"{scenario_id} preparation specification changed; prepare and verify its data again.")
     if manifest.get("benchmark", {}).get("source_hash") != benchmark_provenance()["source_hash"]:
@@ -112,6 +146,7 @@ def prepared_manifest(scenario_id: str) -> dict:
 
 
 def verified_artifact(scenario_id: str, kind: str) -> Path:
+    scenario_id = dataset_id(scenario_id)
     manifest = prepared_manifest(scenario_id)
     reference = manifest.get("artifacts", {}).get(kind, {})
     folder = (DATA_ROOT / "prepared" / scenario_id).resolve()
@@ -129,6 +164,7 @@ def verified_artifact(scenario_id: str, kind: str) -> Path:
 
 def record_model_evidence(scenario_id: str, path: Path, recipe_ids: list[str]) -> None:
     """Update generated preparation state after fitting or evidence verification."""
+    scenario_id = dataset_id(scenario_id)
     manifest = prepared_manifest(scenario_id)
     folder = (DATA_ROOT / "prepared" / scenario_id).resolve()
     relative = str(path.resolve().relative_to(folder))
@@ -144,19 +180,23 @@ def _load(scenario_id: str, kind: str) -> dict:
 
 def load_scenario(scenario_id: str) -> dict:
     """Load only serving data; this never opens an evaluation label file."""
-    return _load(scenario_id, "serving")
+    payload = _load(scenario_id, "serving")
+    if scenario_id != dataset_id(scenario_id):
+        payload["id"] = scenario_id
+    return payload
 
 
 def load_evaluation(scenario_id: str) -> dict:
     """Load evaluation information separately, after serving/ranking."""
     evaluation = _load(scenario_id, "evaluation")
-    if scenario_id == "prediction-readiness":
+    canonical_id = dataset_id(scenario_id)
+    if "regression" in get_dataset(scenario_id)["task_ids"]:
         # Development evidence is derived from its separately hash-verified
         # fitted-model manifest. Serving rows and held-out targets stay intact.
         from .prediction import model_manifest
-        fitted = model_manifest()
+        fitted = model_manifest(canonical_id)
         if fitted.get("recipes"):
-            if fitted.get("evaluation_labels_sha256") != sha256(DATA_ROOT / "prepared" / scenario_id / "evaluation.json"):
+            if fitted.get("evaluation_labels_sha256") != sha256(DATA_ROOT / "prepared" / canonical_id / "evaluation.json"):
                 raise DataUnavailable("Prediction evaluation labels differ from the measured fitted artifacts.")
             if fitted["split_identity"] != evaluation["split"]["identity"]:
                 raise DataUnavailable("Prediction development evidence belongs to a different data split.")

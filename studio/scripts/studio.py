@@ -58,10 +58,12 @@ def main():
     setup.add_argument("--python", default=(ROOT / ".python-version").read_text().strip(),
                        help="Python version or interpreter path (defaults to Studio's tested .python-version).")
     setup.add_argument("--structural", action="store_true", help="Also create the isolated TARTE environment.")
+    setup.add_argument("--generation", action="store_true", help="Also create the small isolated Mimesis environment for controlled examples.")
     prepare = subs.add_parser("prepare", help="Acquire pinned data/models and fit prediction artifacts.")
     prepare.add_argument("--offline", action="store_true")
     prepare.add_argument("--structural", action="store_true", help="Include TARTE and its 7.24 GB FastText artifact.")
     prepare.add_argument("--skip-training", action="store_true", help="Verify/acquire assets without refitting existing prediction artifacts.")
+    prepare.add_argument("--dataset", action="append", help="Prepare only selected data packages, without acquiring model environments; repeat as needed.")
     check = subs.add_parser("check", help="Run source/data/unit checks; no network or model downloads.")
     check.add_argument("--models", action="store_true", help="Also run real encoder/native smoke checks.")
     check.add_argument("--structural", action="store_true", help="Also run a real TARTE smoke check.")
@@ -76,7 +78,7 @@ def main():
         args.python = str(Path(args.python).expanduser().absolute())
     if args.development:
         os.environ["TEMBED_DEVELOPMENT"] = "1"
-    for name in ("TEMBED_BENCHMARK_ROOT", "TEMBED_STRUCTURAL_PYTHON", "TEMBED_DATA_ROOT", "TEMBED_ARTIFACT_ROOT"):
+    for name in ("TEMBED_BENCHMARK_ROOT", "TEMBED_STRUCTURAL_PYTHON", "TEMBED_GENERATION_PYTHON", "TEMBED_DATA_ROOT", "TEMBED_ARTIFACT_ROOT"):
         if os.environ.get(name):
             # Keep interpreter symlinks: resolving .venv/bin/python to its base
             # binary would silently discard the isolated environment.
@@ -88,7 +90,12 @@ def main():
         uv = shutil.which("uv")
         if not uv:
             parser.error("Install uv, or create Python 3.12 environments and install the requirements locks manually.")
-        for name, lock in [(".venv", "requirements.lock")] + ([(".venv-structural", "requirements-structural.lock")] if args.structural else []):
+        environments = [(".venv", "requirements.lock")]
+        if args.structural:
+            environments.append((".venv-structural", "requirements-structural.lock"))
+        if args.generation:
+            environments.append((".venv-generation", "requirements-generation.lock"))
+        for name, lock in environments:
             target = ROOT / name / "bin/python"
             if not target.exists():
                 run([uv, "--cache-dir", "artifacts/cache/uv", "venv", "--python", args.python, name])
@@ -101,6 +108,9 @@ def main():
         return
     python = python_path()
     if args.action == "prepare":
+        if args.dataset:
+            run([python, "scripts/prepare_data.py"] + [part for dataset in args.dataset for part in ("--dataset", dataset)] + (["--offline"] if args.offline else []))
+            return
         run([python, "scripts/prepare_models.py", "--model", "all"] + (["--check"] if args.offline else []))
         run([python, "scripts/prepare_specialized_models.py", "--model", "all" if args.structural else "tabdpt"] + (["--offline"] if args.offline else []))
         run([python, "scripts/prepare_data.py"] + (["--offline"] if args.offline else []))

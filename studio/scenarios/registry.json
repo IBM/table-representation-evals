@@ -1,0 +1,365 @@
+{
+  "schema_version": "1.0",
+  "tasks": [
+    {
+      "id": "analytics",
+      "title": "Grounded table and field retrieval",
+      "family": "analytics",
+      "renderer": "analytics",
+      "handler": "analytics",
+      "operations": [
+        "search",
+        "compare"
+      ],
+      "levels": [
+        "table",
+        "column",
+        "cell",
+        "row",
+        "workflow"
+      ],
+      "operation_levels": {
+        "search": [
+          "table",
+          "column",
+          "cell",
+          "row",
+          "workflow"
+        ],
+        "compare": [
+          "table"
+        ]
+      },
+      "query_modality": "text",
+      "default_request": {
+        "operation": "search",
+        "level": "table",
+        "recipe_ids": [
+          "tfidf",
+          "minilm"
+        ]
+      },
+      "candidate_rules": "Declared serving corpus; table/column/cell candidates scoped explicitly, with workflow discovery preceding grounding.",
+      "allowed_transformations": [
+        "none",
+        "rows",
+        "columns",
+        "shuffle"
+      ],
+      "metrics": [
+        {
+          "id": "recall-at-k",
+          "title": "Recall at cutoff",
+          "direction": "higher",
+          "requirement": "Known relevant candidates with annotation coverage disclosed."
+        },
+        {
+          "id": "reciprocal-rank",
+          "title": "Reciprocal rank",
+          "direction": "higher",
+          "requirement": "At least one annotated relevant candidate."
+        }
+      ],
+      "input_schema": {
+        "request": "RunRequest",
+        "labels": "separate evaluation artifact"
+      },
+      "output_schema": {
+        "trace": "run trace with case-level results"
+      }
+    },
+    {
+      "id": "record-retrieval",
+      "title": "Cross-source record retrieval",
+      "family": "record_retrieval",
+      "renderer": "record_retrieval",
+      "handler": "record_retrieval",
+      "operations": [
+        "search"
+      ],
+      "levels": [
+        "row"
+      ],
+      "operation_levels": {
+        "search": [
+          "row"
+        ]
+      },
+      "query_modality": "text_or_record",
+      "default_request": {
+        "operation": "search",
+        "level": "row",
+        "recipe_ids": [
+          "tfidf",
+          "minilm"
+        ]
+      },
+      "candidate_rules": "Declared records excluding the query record; optionally restrict to the other source. Unannotated pairs remain unknown.",
+      "allowed_transformations": [
+        "none"
+      ],
+      "metrics": [
+        {
+          "id": "recall-at-k",
+          "title": "Recall at cutoff",
+          "direction": "higher",
+          "requirement": "Known relevant candidates with annotation coverage disclosed."
+        },
+        {
+          "id": "reciprocal-rank",
+          "title": "Reciprocal rank",
+          "direction": "higher",
+          "requirement": "At least one annotated relevant candidate."
+        }
+      ],
+      "input_schema": {
+        "request": "RunRequest",
+        "labels": "separate evaluation artifact"
+      },
+      "output_schema": {
+        "trace": "run trace with case-level results"
+      }
+    },
+    {
+      "id": "regression",
+      "title": "Numeric prediction",
+      "family": "regression",
+      "renderer": "regression",
+      "handler": "regression",
+      "operations": [
+        "predict"
+      ],
+      "levels": [
+        "row"
+      ],
+      "operation_levels": {
+        "predict": [
+          "row"
+        ]
+      },
+      "query_modality": "features",
+      "default_request": {
+        "operation": "predict",
+        "level": "row",
+        "recipe_ids": []
+      },
+      "candidate_rules": "Declared held-out feature records; target excluded from inputs and fitted preprocessing.",
+      "allowed_transformations": [
+        "none"
+      ],
+      "metrics": [
+        {
+          "id": "rmse",
+          "title": "Root mean squared error",
+          "direction": "lower",
+          "requirement": "Observed held-out targets; edited records have unknown truth."
+        }
+      ],
+      "input_schema": {
+        "request": "RunRequest",
+        "labels": "separate evaluation artifact"
+      },
+      "output_schema": {
+        "trace": "run trace with case-level results"
+      }
+    }
+  ],
+  "datasets": [
+    {
+      "id": "grounded-analytics",
+      "title": "BIRD train, three real database slices",
+      "task_ids": [
+        "analytics"
+      ],
+      "preparation_handler": "analytics",
+      "specification_path": "scenarios/grounded-analytics/manifest.json"
+    },
+    {
+      "id": "catalog-matching",
+      "title": "Amazon–Google structured product matching",
+      "task_ids": [
+        "record-retrieval"
+      ],
+      "preparation_handler": "catalog",
+      "specification_path": "scenarios/catalog-matching/manifest.json"
+    },
+    {
+      "id": "prediction-readiness",
+      "title": "TabArena diamonds",
+      "task_ids": [
+        "regression"
+      ],
+      "preparation_handler": "prediction",
+      "specification_path": "scenarios/prediction-readiness/manifest.json"
+    },
+    {
+      "id": "dblp-acm",
+      "version": "1",
+      "title": "DBLP–ACM structured bibliographic matching",
+      "task_ids": [
+        "record-retrieval"
+      ],
+      "origin": "real_acquired",
+      "preparation_handler": "catalog",
+      "specification_path": "scenarios/dblp-acm/manifest.json"
+    },
+    {
+      "id": "airfoil-self-noise",
+      "version": "1",
+      "title": "Airfoil Self-Noise",
+      "task_ids": [
+        "regression"
+      ],
+      "origin": "real_acquired",
+      "preparation_handler": "prediction",
+      "specification_path": "scenarios/airfoil-self-noise/manifest.json"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "grounded-analytics",
+      "title": "Find the right data",
+      "subtitle": "Meaning and relationships",
+      "question": "Can I find the records that answer my question—and notice when relationships change?",
+      "description": "Discover tables, ground a phrase to real columns and values, then test what a representation preserves.",
+      "primer_url": "/docs/primers/lab.html#relationships",
+      "guide": [
+        {
+          "title": "Discover",
+          "body": "Start with a question. Inspect real candidate tables and where a result came from."
+        },
+        {
+          "title": "Inspect",
+          "body": "Compare table, column, and value evidence. Matching a table is only the first step."
+        },
+        {
+          "title": "Challenge",
+          "body": "Reorder whole records, then move values in one column. Inspect the changed relationships and a read-only count."
+        },
+        {
+          "title": "Choose",
+          "body": "Compare measured outcomes, inspect the actual inputs, and export a replayable recipe."
+        }
+      ],
+      "dataset_id": "grounded-analytics",
+      "task_id": "analytics"
+    },
+    {
+      "id": "catalog-matching",
+      "title": "Match the same product",
+      "subtitle": "Similarity and identity",
+      "question": "Are these two listings the same product, or just similar?",
+      "description": "Retrieve catalog records, inspect attribute conflicts, and distinguish annotated matches from unknown pairs.",
+      "primer_url": "/docs/primers/lab.html#identity",
+      "guide": [
+        {
+          "title": "Discover",
+          "body": "Choose a product and retrieve candidate records for the same entity."
+        },
+        {
+          "title": "Inspect",
+          "body": "Compare actual attributes. A similar description can hide a different variant."
+        },
+        {
+          "title": "Challenge",
+          "body": "Change representation or serialization, preserving the original records and candidate scope."
+        },
+        {
+          "title": "Choose",
+          "body": "Inspect annotated positive, negative, and unknown pairs before saving the evidence."
+        }
+      ],
+      "dataset_id": "catalog-matching",
+      "task_id": "record-retrieval"
+    },
+    {
+      "id": "prediction-readiness",
+      "title": "Predict a value",
+      "subtitle": "Information for prediction",
+      "question": "Does this representation keep the information needed to predict a value?",
+      "description": "Compare fitted pipelines on a held-out record and inspect error across the declared evaluation split.",
+      "primer_url": "/docs/primers/lab.html#prediction",
+      "guide": [
+        {
+          "title": "Discover",
+          "body": "Choose a held-out feature record. Its observed target was excluded from inference."
+        },
+        {
+          "title": "Inspect",
+          "body": "Compare predictions and observed error, then look at the full held-out metric."
+        },
+        {
+          "title": "Challenge",
+          "body": "Edit features for a what-if prediction. The edited record has no known actual value."
+        },
+        {
+          "title": "Choose",
+          "body": "Inspect split, preprocessing, artifact, and cost evidence before selecting a pipeline."
+        }
+      ],
+      "dataset_id": "prediction-readiness",
+      "task_id": "regression"
+    },
+    {
+      "id": "dblp-acm",
+      "dataset_id": "dblp-acm",
+      "task_id": "record-retrieval",
+      "title": "Match the same publication",
+      "subtitle": "Bibliographic record matching",
+      "question": "Do these bibliographic records refer to the same publication?",
+      "description": "Compare title, authors, venue, and year across the DBLP–ACM experimental sources.",
+      "primer_url": "/docs/primers/lab.html#identity",
+      "tags": [
+        "bibliography",
+        "record matching"
+      ],
+      "default_request": {
+        "candidate_scope": "cross_source"
+      },
+      "guide": [
+        {
+          "title": "Inspect",
+          "body": "Review source attributes and missing author values before choosing representations."
+        },
+        {
+          "title": "Compare",
+          "body": "Retrieve candidates from the other source and distinguish known matches, known nonmatches, and unjudged pairs."
+        },
+        {
+          "title": "Evaluate",
+          "body": "Use the declared development/test pair split; it does not guarantee entity-disjoint generalization."
+        }
+      ]
+    },
+    {
+      "id": "airfoil-self-noise",
+      "dataset_id": "airfoil-self-noise",
+      "task_id": "regression",
+      "title": "Predict airfoil sound levels",
+      "subtitle": "Numeric prediction in dB",
+      "question": "How well do measured settings predict airfoil sound pressure?",
+      "description": "Compare fixed raw-feature and MiniLM pipelines on held-out aerodynamic settings.",
+      "primer_url": "/docs/primers/lab.html#prediction",
+      "default_request": {
+        "recipe_ids": [
+          "raw-xgb",
+          "minilm-xgb"
+        ]
+      },
+      "guide": [
+        {
+          "title": "Inspect",
+          "body": "Review the five measurements; the observed sound level is excluded from input."
+        },
+        {
+          "title": "Compare",
+          "body": "Compare held-out predictions and errors in dB under the declared Studio group split."
+        },
+        {
+          "title": "Challenge",
+          "body": "Edit a feature; edited settings have no known observed outcome."
+        }
+      ]
+    }
+  ]
+}

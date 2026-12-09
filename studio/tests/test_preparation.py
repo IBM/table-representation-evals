@@ -187,7 +187,7 @@ class PredictionSourceIdentityTests(unittest.TestCase):
                         with patch("workers.encoders.available_recipes", return_value=[]):
                             with patch("workers.structural.recipe_metadata", return_value={"available": False}):
                                 with patch("integration.tembed.source.resolve_source", side_effect=SourceError("Core source is dirty")):
-                                    with TestClient(create_app(engine=Mock())) as client:
+                                    with TestClient(create_app(engine=Mock(artifact_root=folder / "test-runs"))) as client:
                                         response = client.get("/api/capabilities")
                     self.assertEqual(response.status_code, 200)
                     predictors = [item for item in response.json()["recipes"] if item["kind"] == "predictor"]
@@ -213,7 +213,7 @@ class PredictionSourceIdentityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory).resolve()
             path = folder / "models/evaluation.json"
-            store.write_json(path, {"schema_version": 2, "benchmark": {"source_hash": "old-core"},
+            store.write_json(path, {"schema_version": 3, "benchmark": {"source_hash": "old-core"},
                                     "recipes": {"tabdpt": {"artifact": "tabdpt.joblib"}}})
             with patch.object(prediction, "FOLDER", folder), patch.object(prediction, "verified_artifact", return_value=path):
                 with patch.object(prediction, "benchmark_provenance", return_value={"source_hash": "new-core"}):
@@ -263,7 +263,7 @@ class PredictionSourceIdentityTests(unittest.TestCase):
             folder = Path(directory)
             (folder / "models").mkdir()
             (folder / "models/tabdpt.joblib").write_bytes(b"synthetic test-only artifact")
-            spec = {"artifact": "tabdpt.joblib", "configuration": {"native": saved}}
+            spec = {"artifact": "tabdpt.joblib", "artifact_sha256": store.sha256(folder / "models/tabdpt.joblib"), "configuration": {"native": saved}}
             manifest = {"recipes": {"tabdpt": spec}}
             cases = [(key, "changed") for key in ("context_size", "weights_sha256", "runtime_package_version", "implementation_hash")]
             cases.append(("available", False))
@@ -275,7 +275,7 @@ class PredictionSourceIdentityTests(unittest.TestCase):
                                 with patch.object(native_predictor, "_call", side_effect=AssertionError("Incompatible inference executed")):
                                     with patch("workers.encoders.available_recipes", return_value=[]):
                                         with patch("workers.structural.recipe_metadata", return_value={"available": False}):
-                                            with TestClient(create_app(engine=Mock())) as client:
+                                            with TestClient(create_app(engine=Mock(artifact_root=folder / "test-runs"))) as client:
                                                 response = client.get("/api/capabilities")
                                     self.assertEqual(response.status_code, 200)
                                     capability = next(item for item in response.json()["recipes"] if item["id"] == "tabdpt")

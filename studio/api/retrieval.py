@@ -63,10 +63,16 @@ def candidates(payload: dict, level: str, table_id: str | None, mode: str,
     result = []
     omitted_values = 0
     query_source = None
+    generation = payload.get("metadata", {}).get("generation", {})
+    partitioned = generation.get("candidate_policy") == "same_partition_cross_source"
+    query_partition = None
     if record_id:
         _, query_row = get_record(payload, record_id, table_id)
         source = query_row.get("source")
         query_source = source.get("side", source.get("name")) if isinstance(source, dict) else source
+        query_partition = query_row.get("partition")
+    if partitioned and (level != "row" or candidate_scope != "cross_source" or query_partition not in ("train", "valid", "test")):
+        raise ValueError("Constructed identity examples require a selected partitioned row and cross-source candidate scope.")
     if candidate_scope == "cross_source" and not query_source:
         raise ValueError("Cross-source scope requires a selected record with declared source provenance.")
     for table in tables:
@@ -109,6 +115,11 @@ def candidates(payload: dict, level: str, table_id: str | None, mode: str,
                                    "occurrence_count": len(item["row_ids"])})
         elif level == "row":
             for row in table["rows"]:
+                if partitioned:
+                    if row.get("partition") not in ("train", "valid", "test"):
+                        raise ValueError("Constructed records require valid latent partitions.")
+                    if row["partition"] != query_partition:
+                        continue
                 if record_id and str(row["id"]) == record_id:
                     continue
                 source = row.get("source")
@@ -129,7 +140,8 @@ def candidates(payload: dict, level: str, table_id: str | None, mode: str,
                     "distinct_values_per_column_limit": VALUES_PER_COLUMN if level == "cell" else None,
                     "value_corpus_limit": VALUE_CORPUS_LIMIT if level == "cell" else None,
                     "omitted_value_occurrences": omitted_values,
-                    "candidate_ids_hash": digest([r["id"] for r in result])}
+                    "candidate_ids_hash": digest([r["id"] for r in result]),
+                    **({"candidate_partition": query_partition, "partition_isolated": True} if partitioned else {})}
 
 
 def recipe_metadata(recipe_id: str) -> dict:
@@ -407,4 +419,9 @@ def evaluate_ranking(result: dict, evaluation: dict, query_id: str | None, level
         result["metrics"] = dict(metrics, relevant_count=len(positives), retrieved_list_cutoff=k, scope="This annotated query and declared candidate universe.",
                                  implementation="TEmBed compute_testcase_metrics; MAP here is this query's AP at the returned-list cutoff.")
         evidence.update(available=True, positive_ids=positives, negative_ids=negatives, provenance=evaluation.get("metadata", evaluation.get("provenance", {})))
+    elif (evaluation.get("metadata", {}).get("generation", {}).get("label_policy") == "preserves"
+          and evaluation.get("metadata", {}).get("labels_complete") is True and negatives):
+        evidence.update(reason="This constructed query has no matching candidate in its partition. Recall and reciprocal rank are unscored; ranking does not establish a no-match decision.",
+                        positive_ids=[], negative_ids=negatives, unmatched=True,
+                        provenance=evaluation.get("metadata", {}))
     return evidence

@@ -26,11 +26,12 @@ from api import data, retrieval, transforms
 from api.models import RunRequest
 from api.store import RunStore
 from integration.tembed.source import SOURCE_EXCLUDES
+from studio_data import registry as task_registry
 
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGGER = logging.getLogger(__name__)
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 RUNTIME_PATHS = ("api", "workers", "integration", "studio_data", "requirements.lock",
                  "requirements-structural.lock", "benchmark-source.json", "manifests", "scenarios")
 
@@ -49,8 +50,10 @@ def _files_hash(paths) -> str:
 
 def runtime_files_identity() -> dict:
     sources = [p for folder in ("api", "workers", "integration", "studio_data") for p in (ROOT / folder).rglob("*.py")]
-    specifications = [ROOT / name for name in ("requirements.lock", "requirements-structural.lock", "benchmark-source.json", "studio_data/sources.lock.json")]
-    specifications += list((ROOT / "manifests").glob("*.json")) + list((ROOT / "scenarios").glob("*/manifest.json"))
+    specifications = [ROOT / name for name in ("requirements.lock", "requirements-structural.lock", "benchmark-source.json")]
+    # Catalog additions and unrelated datasets must not invalidate every run.
+    # Selected task/data declarations are recorded and checked per experiment.
+    # Recipe manifests are checked through the selected recipe identities.
     return {"source_hash": _files_hash(sources), "specification_hash": _files_hash(specifications)}
 
 
@@ -95,7 +98,35 @@ def prediction_module():
     return importlib.import_module("studio_data.prediction")
 
 
-def capabilities() -> list[dict]:
+def calibration_identity(request: RunRequest, data_hash: str) -> dict:
+    """Bind development measurements to the protocol actually being selected."""
+    keys = (("operation", "evaluation_mode") if request.operation == "predict" else
+            ("operation", "level", "k", "serialization", "candidate_scope", "table_id", "evaluation_mode"))
+    return {"version": 1, "data_hash": data_hash,
+            "execution_identity": task_registry.execution_identity(request.scenario_id),
+            "protocol": {key: getattr(request, key) for key in keys}}
+
+
+def evaluation_for_request(request: RunRequest, evaluation: dict) -> dict:
+    """Bind annotations to an explicit split without changing serving inputs."""
+    evaluation = copy.deepcopy(evaluation)
+    task = task_registry.task_for_scenario(request.scenario_id)
+    if request.evaluation_split == "development" and request.operation == "predict":
+        raise ValueError("Prediction batches use held-out evaluation rows; development inference is not exposed.")
+    if request.evaluation_split and request.evaluation_mode != "exploration":
+        if task["family"] == "record_retrieval":
+            split = "valid" if request.evaluation_split == "development" else "test"
+            evaluation["pairs"] = [p for p in evaluation.get("pairs", []) if p.get("split") == split]
+            evaluation.pop("relevance", None)
+        elif task["family"] == "analytics" and request.operation == "search":
+            evaluation["queries"] = [q for q in evaluation.get("queries", []) if q.get("split") == request.evaluation_split]
+            allowed = {str(q["id"]) for q in evaluation["queries"]}
+            evaluation["relevance"] = {k: v for k, v in evaluation.get("relevance", {}).items() if k in allowed}
+        evaluation.setdefault("metadata", {})["active_evaluation_split"] = request.evaluation_split
+    return evaluation
+
+
+def capabilities(dataset_id: str | None = None) -> list[dict]:
     result = [
         {"id": "tfidf", "label": "TF-IDF lexical control", "kind": "lexical", "available": True,
          "operations": ["search", "compare"], "levels": ["table", "column", "cell", "row", "workflow"],
@@ -129,8 +160,11 @@ def capabilities() -> list[dict]:
                        "metadata": spec, "reason": None if spec.get("available") else "The pinned structural environment/checkpoint is unavailable."})
     except (ImportError, FileNotFoundError):
         pass
+    if dataset_id is not None and not any(task_registry.get_task(tid)["family"] == "regression"
+                                          for tid in task_registry.get_dataset(dataset_id)["task_ids"]):
+        return result
     try:
-        for spec in prediction_module().recipes():
+        for spec in prediction_module().recipes(dataset_id=dataset_id or "prediction-readiness"):
             result.append(dict(spec, kind="predictor", operations=["predict"], levels=["row"],
                                label=spec.get("label", spec["id"]), available=spec.get("available", False)))
     except (ImportError, FileNotFoundError, data.DataUnavailable) as exc:
@@ -151,6 +185,8 @@ class ReplayConflict(ValueError):
 
 
 class Engine:
+    calibration_identity = staticmethod(calibration_identity)
+
     def __init__(self, artifact_root: Path | None = None, data_loader=None, evaluation_loader=None):
         self.artifact_root = artifact_root or Path(os.environ.get("TEMBED_ARTIFACT_ROOT", ROOT / "artifacts")) / "studio"
         self.store = RunStore(self.artifact_root / "runs.sqlite3")
@@ -203,8 +239,13 @@ class Engine:
 
     def _normalize(self, request: RunRequest, payload: dict) -> RunRequest:
         values = request.model_dump()
+        task = task_registry.task_for_scenario(request.scenario_id)
+        if "level" not in request.model_fields_set:
+            levels = task["operation_levels"].get(request.operation, task["levels"])
+            values["level"] = task["default_request"]["level"] if task["default_request"]["level"] in levels else levels[0]
         if request.operation not in data.SCENARIOS[request.scenario_id]["operations"]:
             raise ValueError("This operation is not supported by the selected scenario.")
+        task_registry.validate_request(values)
         if request.example_id:
             example = next((e for e in payload.get("examples", []) if str(e.get("id")) == request.example_id), None)
             if example is None:
@@ -230,7 +271,7 @@ class Engine:
         elif request.operation == "compare":
             values["level"] = "table"
             data.get_table(payload, values["table_id"])
-        elif request.scenario_id == "catalog-matching":
+        elif task_registry.task_for_scenario(request.scenario_id)["family"] == "record_retrieval":
             values["level"] = "row"
             if not values["record_id"] and not values["query"].strip():
                 raise ValueError("Choose a catalog record or enter a query.")
@@ -240,10 +281,28 @@ class Engine:
             data.get_record(payload, values["record_id"], values["table_id"])
         return RunRequest(**values)
 
-    def _development(self, scenario_id: str, level: str, evaluation: dict) -> dict:
+    def _development(self, request: RunRequest, evaluation: dict, data_hash: str) -> dict:
+        scenario_id, level = request.scenario_id, request.level
+        if request.operation == "predict":
+            try:
+                fitted = prediction_module().model_manifest(task_registry.dataset_id(scenario_id))
+            except (data.DataUnavailable, FileNotFoundError):
+                return {}
+            if not fitted.get("recipes") or fitted.get("split_identity") != evaluation.get("split", {}).get("identity"):
+                return {}
+            # The manifest loader verifies dataset, target, preparation, split,
+            # fitting implementation and environment. Only development scores
+            # enter selection; held-out metrics remain evaluation evidence.
+            measurements = {}
+            for rid, spec in fitted["recipes"].items():
+                measurements[rid] = {"quality": spec["metrics"]["development"]["rmse"], "direction": "lower", "metric": "RMSE",
+                                     "latency_p95_ms": spec["timings"]["warm_p95_ms"], "recipe_identity": spec["configuration"]}
+            return {"recipes": measurements, "calibration_identity": calibration_identity(request, data_hash),
+                    "scope": "Verified fitted pipeline development split; measured single-record cost excludes outer artifact validation and IPC.",
+                    "split_identity": fitted["split_identity"], "dataset_id": task_registry.dataset_id(scenario_id)}
         if self.calibration_path.exists():
             stored = json.loads(self.calibration_path.read_text())
-            entry = stored.get(f"{scenario_id}:{level}")
+            entry = stored.get(f"{scenario_id}:{level}") or stored.get(f"{task_registry.dataset_id(scenario_id)}:{level}")
             if entry:
                 return entry
         dev = evaluation.get("development_metrics", {})
@@ -253,6 +312,16 @@ class Engine:
         return {}
 
     def _select(self, request: RunRequest, evaluation: dict, data_hash: str) -> tuple[list[str], dict]:
+        if request.evaluation_mode == "exploration" and request.policy == "task_aware":
+            selected, decision = self._select(request.model_copy(update={"policy": "fixed"}), {}, data_hash)
+            available = {recipe["id"] for recipe in capabilities(task_registry.dataset_id(request.scenario_id)) if recipe["available"]}
+            selected = [rid for rid in selected if rid in available][:1]
+            if not selected:
+                raise data.DataUnavailable("None of the requested recipes is installed.")
+            decision.update(policy="task_aware", selected_recipe_ids=selected, evidence=None, fallback=True,
+                            reason="Exploration withholds annotation-based quality. The first available requested recipe is a starter, not a measured recommendation.",
+                            budget_verified=False)
+            return selected, decision
         if request.operation == "search" and request.level == "workflow" and request.policy == "task_aware":
             operators, selected = [], []
             for level in ("table", "column", "cell"):
@@ -271,22 +340,26 @@ class Engine:
                               "fallback": any(op["decision"].get("fallback", False) for op in operators),
                               "budget_semantics": "The budget applies to each measured warm operator, not the sum of the workflow or an end-to-end SLA.",
                               "scope_warning": "Column/value profiles were measured globally. Applying them after table restriction is an explicit workload transfer, not a claim that the same quality or latency is guaranteed in every restricted scope."}
-        registry = {r["id"]: r for r in capabilities()}
-        eligible = [r["id"] for r in registry.values() if request.operation in r["operations"] and r["available"]]
+        registry = {r["id"]: r for r in capabilities(task_registry.dataset_id(request.scenario_id))}
+        eligible = [r["id"] for r in registry.values() if request.operation in r["operations"]
+                    and request.level in r.get("levels", []) and r["available"]]
         requested = request.recipe_ids or ([r for r in eligible if r != "e5"] if request.operation != "predict" else eligible)
         if not requested:
             raise data.DataUnavailable("No installed recipe supports this operation yet.")
         for rid in requested:
-            if rid not in registry or request.operation not in registry[rid]["operations"]:
-                raise ValueError(f"Recipe {rid} does not support this operation.")
+            if (rid not in registry or request.operation not in registry[rid]["operations"]
+                    or request.level not in registry[rid].get("levels", [])):
+                raise ValueError(f"Recipe {rid} does not support this operation and representation level.")
         selected = requested[:]
         selection = {"policy": request.policy, "selected_recipe_ids": selected, "requested_recipe_ids": requested,
                      "budget_ms": request.budget_ms, "reason": "Execute the explicitly selected recipes.", "evidence": None,
                      "budget_verified": False,
                      "budget_semantics": "Measured warm latency constraint for selection, not a hard real-time execution guarantee."}
         if request.policy == "task_aware":
-            calibration = self._development(request.scenario_id, request.level, evaluation)
-            if calibration.get("data_hash") and calibration["data_hash"] != data_hash:
+            calibration = self._development(request, evaluation, data_hash)
+            if calibration.get("calibration_identity") != calibration_identity(request, data_hash):
+                calibration = {}
+            if calibration.get("source", {}).get("source_hash") and calibration["source"]["source_hash"] != self._code["source_hash"]:
                 calibration = {}
             measurements = calibration.get("recipes", {})
             feasible = []
@@ -299,6 +372,9 @@ class Engine:
                     excluded.append({"recipe_id": rid, "reason": "No development measurement for this workload."})
                 else:
                     measured_identity = m.get("recipe_identity")
+                    if request.operation == "predict" and measured_identity != registry[rid].get("metadata", {}).get("configuration"):
+                        excluded.append({"recipe_id": rid, "reason": "The measured fitted pipeline differs from the available recipe."})
+                        continue
                     if measured_identity and request.operation != "predict" and measured_identity != retrieval.recipe_metadata(rid):
                         excluded.append({"recipe_id": rid, "reason": "The measured recipe identity differs from the installed recipe; recalibration is required."})
                         continue
@@ -327,9 +403,9 @@ class Engine:
         selection["selected_recipe_ids"] = selected
         return selected, selection
 
-    def _identities(self, recipe_ids: list[str], operation: str) -> dict:
+    def _identities(self, recipe_ids: list[str], operation: str, dataset_id: str | None = None) -> dict:
         if operation == "predict":
-            specs = {r["id"]: r for r in capabilities() if r["kind"] == "predictor"}
+            specs = {r["id"]: r for r in capabilities(dataset_id) if r["kind"] == "predictor"}
             return {rid: specs[rid] for rid in recipe_ids}
         return {rid: retrieval.recipe_metadata(rid) for rid in recipe_ids}
 
@@ -341,20 +417,27 @@ class Engine:
             if len(self.events) >= 16:
                 raise data.DataUnavailable("The bounded local job queue is full. Wait for or cancel a pending run.")
         self._assert_runtime_unchanged()
+        task = task_registry.task_for_scenario(request.scenario_id)
+        execution_identity = task_registry.execution_identity(request.scenario_id)
         payload = copy.deepcopy(self.data_loader(request.scenario_id))
         request = self._normalize(request, payload)
-        evaluation = copy.deepcopy(self.evaluation_loader(request.scenario_id))
+        evaluation = ({"available": False, "reason": "Exploration withholds task annotations and quality metrics."}
+                      if request.evaluation_mode == "exploration" else copy.deepcopy(self.evaluation_loader(request.scenario_id)))
+        evaluation = evaluation_for_request(request, evaluation)
         data_hash = retrieval.digest({"tables": payload["tables"], "metadata": payload.get("metadata", {})})
         recipe_ids, selection = self._select(request, evaluation, data_hash)
-        identities = self._identities(recipe_ids, request.operation)
+        identities = self._identities(recipe_ids, request.operation, task_registry.dataset_id(request.scenario_id))
         content = {"request": request.model_dump(), "data_hash": data_hash, "recipe_identity": identities,
                    "studio": _studio_content_identity(self._code), "benchmark": _benchmark_content_identity(self._benchmark),
-                   "evaluation_hash": retrieval.digest(evaluation), "selection": selection}
+                   "evaluation_hash": retrieval.digest(evaluation), "selection": selection,
+                   "execution_identity": execution_identity}
         cache_key = retrieval.digest(content)
         if replay_of:
             original = self.store.get(replay_of)
             if original is None:
                 raise KeyError(replay_of)
+            if original["provenance"].get("execution_identity", execution_identity) != execution_identity:
+                raise ReplayConflict("Replay task or dataset protocol differs from the recorded run.")
             if original["provenance"]["data_hash"] != data_hash or original["provenance"]["recipe_identity"] != identities:
                 raise ReplayConflict("Replay inputs or recipe artifacts have changed. Export the original manifest or start a new run explicitly.")
             original_benchmark = original["provenance"]["benchmark"]
@@ -372,16 +455,19 @@ class Engine:
                 if key in original_code and original_code[key] != self._code[key]:
                     raise ReplayConflict("Replay runtime or pinned configuration differs from the recorded run.")
         run = {
-            "schema_version": "1.1", "id": uuid.uuid4().hex, "scenario_id": request.scenario_id, "executor_pid": os.getpid(),
+            "schema_version": "1.2", "id": uuid.uuid4().hex, "scenario_id": request.scenario_id, "executor_pid": os.getpid(),
+            "task_id": task["id"], "task_family": task["family"], "dataset_id": task_registry.dataset_id(request.scenario_id),
             "operation": request.operation, "created_at": now(), "status": "queued", "execution": "computed",
             "progress": {"phase": "queued", "completed": 0, "total": len(selection.get("operator_plan", recipe_ids))}, "request": request.model_dump(),
             "results": [], "outcome": {}, "evidence": {}, "selection": selection, "errors": [], "warnings": [],
             "provenance": {"studio": copy.deepcopy(self._code), "benchmark": copy.deepcopy(self._benchmark), "data": payload.get("metadata", {}),
                            "data_hash": data_hash, "recipe_identity": identities, "content_hash": cache_key,
-                           "evaluation_hash": retrieval.digest(evaluation)},
+                           "evaluation_hash": retrieval.digest(evaluation), "execution_identity": execution_identity},
             "timings": {"total_ms": 0, "phases": {"prepare_ms": (time.perf_counter() - start) * 1000}},
             "cached_from": None, "replay_of": replay_of,
         }
+        if request.evaluation_mode == "exploration":
+            run["warnings"].append("Exploration: task annotations and quality metrics are withheld. Rankings are candidates to inspect, not validated recommendations. Exact structural witnesses remain inspectable.")
         if not force:
             cached = self.store.cached(cache_key)
             if cached and not cached.get("errors"):
@@ -416,11 +502,23 @@ class Engine:
         if event.is_set():
             raise Cancelled("Run cancelled. An in-flight worker may finish its current bounded encoding call before releasing resources.")
 
+    def _assert_contract_unchanged(self, run):
+        try:
+            observed = task_registry.execution_identity(run["scenario_id"])
+        except (ValueError, KeyError, OSError) as exc:
+            raise ReplayConflict("The selected task or dataset is no longer available.") from exc
+        if observed != run["provenance"]["execution_identity"]:
+            raise ReplayConflict("The selected task or dataset protocol changed during execution.")
+        recipes = run["provenance"]["recipe_identity"]
+        if self._identities(list(recipes), run["operation"], run["dataset_id"]) != recipes:
+            raise ReplayConflict("A selected recipe artifact changed during execution.")
+
     def _compute(self, run, request, payload, evaluation, recipe_ids, event, cache_key):
         start = time.perf_counter()
         try:
             self._check_cancel(event)
             self._assert_runtime_unchanged()
+            self._assert_contract_unchanged(run)
             run["status"] = "running"
             run["progress"]["phase"] = "preparing inputs"
             self.store.save(run, cache_key)
@@ -464,6 +562,7 @@ class Engine:
                     run["progress"]["completed"] = index + 1
                 self.store.save(run, cache_key)
             self._assert_runtime_unchanged()
+            self._assert_contract_unchanged(run)
             success = [r for r in run["results"] if r.get("status") == "completed"]
             run["status"] = "completed" if success else "failed"
             run["progress"]["phase"] = run["status"]
@@ -506,21 +605,22 @@ class Engine:
                     self._idle.notify_all()
 
     def _search(self, request, payload, evaluation, recipe_id, event):
-        level = "row" if request.scenario_id == "catalog-matching" else request.level
+        family = task_registry.task_for_scenario(request.scenario_id)["family"]
+        level = "row" if family == "record_retrieval" else request.level
         query = request.query.strip()
         if not query and request.record_id:
             table, record = data.get_record(payload, request.record_id, request.table_id)
             query = retrieval.row_text(record, table, request.serialization)
-        query_id = request.record_id if request.scenario_id == "catalog-matching" and not request.query else request.example_id
-        if request.scenario_id == "grounded-analytics" and query_id:
+        query_id = request.record_id if family == "record_retrieval" and not request.query else request.example_id
+        if family == "analytics" and query_id:
             example = next((e for e in payload.get("examples", []) if str(e.get("id")) == query_id), None)
             if example is None or example.get("query", "").strip() != query:
                 query_id = None
-        if request.scenario_id == "grounded-analytics" and not query_id:
+        if family == "analytics" and not query_id:
             exact_queries = [q for q in evaluation.get("queries", []) if q.get("query", "").strip() == query]
             if len(exact_queries) == 1:
                 query_id = str(exact_queries[0]["id"])
-        if request.scenario_id == "grounded-analytics" and request.evaluation_query_id:
+        if family == "analytics" and request.evaluation_query_id:
             annotated = next((q for q in evaluation.get("queries", []) if str(q.get("id")) == request.evaluation_query_id), None)
             query_id = request.evaluation_query_id if annotated and annotated.get("query", "").strip() == query else None
         results, evidence = [], {"inputs": [], "stages": [], "labels": []}
@@ -645,7 +745,8 @@ class Engine:
 
     def _predict(self, request, payload, recipe_id):
         start = time.perf_counter()
-        result = prediction_module().predict(request.record_id, [recipe_id], feature_overrides=request.feature_overrides)
+        result = prediction_module().predict(request.record_id, [recipe_id], feature_overrides=request.feature_overrides,
+                                             dataset_id=task_registry.dataset_id(request.scenario_id))
         if isinstance(result, dict):
             result = result.get("results", [result])
         for item in result:
@@ -663,6 +764,9 @@ class Engine:
                 item["actual"] = None
                 item["error"] = None
                 item["absolute_error"] = None
+            if request.evaluation_mode == "exploration":
+                for key in ("actual", "error", "absolute_error", "metrics", "error_distribution"):
+                    item[key] = None
         _, row = data.get_record(payload, request.record_id, request.table_id)
         inputs = dict(row["values"], **request.feature_overrides)
         return result, {"inputs": inputs, "target_excluded": True, "record_id": request.record_id,
@@ -674,6 +778,10 @@ class Engine:
     def _outcome(request, results):
         if not results:
             return {"title": "No recipe completed", "summary": "Inspect the explicit errors; no model result was substituted."}
+        if request.evaluation_mode == "exploration" and request.operation != "compare":
+            return {"title": "Explore the candidate results",
+                    "summary": "Task labels and quality metrics are withheld. Inspect these results and define the judgments needed to evaluate your use case.",
+                    "completed_results": len(results), "evaluation_mode": "exploration"}
         if request.operation == "search":
             return {"title": "Inspect the ranked evidence", "summary": "Compare real candidate records and source coordinates. Similarity is not a probability or an identity guarantee.",
                     "completed_results": len(results), "levels": sorted(set(r["level"] for r in results))}

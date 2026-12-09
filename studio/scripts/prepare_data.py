@@ -13,8 +13,9 @@ from studio_data.prepare import prepare_all
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Verify and reuse downloaded artifacts; never contact a source.")
+    parser.add_argument("--dataset", action="append", help="Prepare only this registered dataset; repeat to select several.")
     args = parser.parse_args()
-    prepare_all(offline=args.offline)
+    prepare_all(offline=args.offline, dataset_ids=args.dataset)
 
 
 if __name__ == "__main__":

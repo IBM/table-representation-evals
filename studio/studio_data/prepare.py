@@ -16,7 +16,8 @@ import numpy as np
 import pandas as pd
 
 from .acquisition import acquire
-from .store import DATA_ROOT, SCENARIO_IDS, benchmark_provenance, canonical_hash, preparation_identity, scenario_sources, sha256, write_json
+from .registry import dataset_id, get_dataset
+from .store import DATA_ROOT, SCENARIO_IDS, benchmark_provenance, canonical_hash, preparation_identity, scenario_sources, scenario_specification, sha256, write_json
 
 
 def benchmark_root() -> Path:
@@ -179,6 +180,50 @@ def prepare_catalog(assets):
     save_scenario("catalog-matching",serving,evaluation)
 
 
+def prepare_record_dataset(sid, assets):
+    """Prepare a declared two-source CSV release through the shared intake validator."""
+    from .record_import import MAX_SOURCE_BYTES, MAX_LABEL_BYTES, RecordImportSpec, build_record_payloads
+
+    specification = scenario_specification(sid)
+    layout = specification["preparation"]["records"]
+    prefix = layout.get("prefix", "")
+    if prefix and (prefix.startswith("/") or ".." in Path(prefix).parts or "\\" in prefix):
+        raise ValueError("Record archive prefix must be a relative member directory.")
+    prefix = prefix.rstrip("/") + "/" if prefix else ""
+    with zipfile.ZipFile(assets[layout["asset_id"]]) as archive:
+        if len(archive.namelist()) != len(set(archive.namelist())):
+            raise ValueError("Record archive has duplicate member names.")
+        def read(name, limit):
+            member = prefix + name
+            if archive.getinfo(member).file_size > limit:
+                raise ValueError("Record archive member exceeds the intake size limit.")
+            return archive.read(member).decode("utf-8-sig")
+        source_text = {side: read(f"table{side}.csv", MAX_SOURCE_BYTES) for side in ("A", "B")}
+        combined = io.StringIO(newline="")
+        writer = csv.writer(combined)
+        writer.writerow(["left_id", "right_id", "label", "split"])
+        for split in ("train", "valid", "test"):
+            reader = csv.DictReader(io.StringIO(read(f"{split}.csv", MAX_LABEL_BYTES)), strict=True)
+            if reader.fieldnames != ["ltable_id", "rtable_id", "label"]:
+                raise ValueError("Record archive pair columns do not match the declared source format.")
+            for pair in reader:
+                writer.writerow([pair["ltable_id"], pair["rtable_id"], pair["label"], split])
+    spec = RecordImportSpec(
+        dataset_id=sid, title=specification["dataset"]["dataset"],
+        left={"name": layout["source_names"]["A"], "filename": prefix + "tableA.csv",
+              "csv_text": source_text["A"], "id_column": layout.get("id_column", "id")},
+        right={"name": layout["source_names"]["B"], "filename": prefix + "tableB.csv",
+               "csv_text": source_text["B"], "id_column": layout.get("id_column", "id")},
+        fields=[{"id": name, "name": name, "left_column": name, "right_column": name} for name in layout["attributes"]],
+        labels={"filename": "original-splits.csv", "csv_text": combined.getvalue(), "split_column": "split"},
+    )
+    prepared = build_record_payloads(spec)
+    serving, evaluation = prepared["serving"], prepared["evaluation"]
+    serving["metadata"].update(specification["dataset"], origin="real_acquired")
+    evaluation["metadata"]["label_source"] = "Original train.csv, valid.csv, and test.csv in the pinned experimental archive."
+    save_scenario(sid, serving, evaluation)
+
+
 class _ArrayOnlyUnpickler(pickle.Unpickler):
     """Published artifact contains plain dicts and NumPy arrays; reject other classes."""
     def find_class(self, module, name):
@@ -220,14 +265,58 @@ def prepare_prediction(assets):
     metadata = {"dataset":"TabArena diamonds","version":"OpenML46923 v9 / task363631","task_id":363631,"target":"price","target_name":"price","target_column":"price","unit":"USD","feature_names":feature_names,"license":"MIT License (OpenML dataset metadata)","license_url":"https://www.openml.org/d/46923","split":{k:v for k,v in split.items() if not k.endswith('_ids')},"split_identity":split["identity"],"counts":{"train":len(fit),"development":len(dev),"test":len(test)},"limitations":[split["scope"],"Targets are stored separately and never included in the serving table or model serialization.","A freely edited record has no observed target or measured per-record error.","Native predictor results describe complete prediction pipelines, not extracted embedding quality."]}
     serving = {"id":"prediction-readiness","metadata":metadata,"tables":[table],"records":[{**row,"label":ex['title']} for row,ex in zip(rows[:8],examples)],"examples":examples}
     evaluation = {"targets":{f"diamonds:{i}":int(frame.iloc[i].price) for i in test},"split":split,"metadata":{"target":"price","unit":"USD","label_policy":"Observed held-out price, separate from features; edited records have unknown truth."}}
-    extras = {name:{"path":file,"sha256":sha256(folder/file)} for name,file in [("features","features.parquet"),("targets","targets.json"),("split","split.json")]}
+    row_ids = [f"diamonds:{index}" for index in range(len(frame))]
+    write_json(folder / "row_ids.json", {"values": row_ids})
+    evaluation["row_ids"] = {part: [row_ids[i] for i in split[part + "_ids"]] for part in ("train", "development", "test")}
+    evaluation["metadata"]["prediction_suite_support"] = "heldout_evaluation_only"
+    extras = {name:{"path":file,"sha256":sha256(folder/file)} for name,file in [("features","features.parquet"),("targets","targets.json"),("split","split.json"),("row_ids","row_ids.json")]}
     save_scenario("prediction-readiness",serving,evaluation,extras=extras)
 
 
-def prepare_all(*,offline=False):
-    for sid in SCENARIO_IDS:
-        scenario_sources(sid)  # Reject invalid source declarations before acquisition.
-    assets=acquire(offline=offline)
-    prepare_analytics(assets)
-    prepare_catalog(assets)
-    prepare_prediction(assets)
+
+def prepare_airfoil(sid, assets):
+    from . import regression
+    with zipfile.ZipFile(assets["airfoil-self-noise"]) as archive:
+        if archive.namelist() != ["airfoil_self_noise.dat"]:
+            raise ValueError("Unexpected Airfoil archive members")
+        values = np.loadtxt(io.BytesIO(archive.read("airfoil_self_noise.dat")))
+    if values.shape != (1503,6) or not np.isfinite(values).all():
+        raise ValueError("Unexpected Airfoil data schema")
+    names = ["frequency_hz", "attack_angle_deg", "chord_length_m", "velocity_m_s", "displacement_thickness_m"]
+    frame = pd.DataFrame(values[:,:5],columns=names)
+    split = regression.group_split([tuple(row) for row in values[:,1:5]],42)
+    split.update(group_columns=names[1:], protocol="studio-airfoil-settings-v1", source="UCI Airfoil Self-Noise; group split independent of OpenML task363612")
+    metadata = scenario_specification(sid)["dataset"]
+    row_ids = [f"airfoil:{i}" for i in range(len(frame))]
+    serving,evaluation,split = regression.payloads(sid,metadata["dataset"],frame,values[:,5],row_ids,split,
+        "scaled_sound_pressure", "dB", target_name="Scaled sound pressure", metadata=metadata)
+    extras = regression.write_artifacts(DATA_ROOT/"prepared"/sid,frame,values[:,5],row_ids,"scaled_sound_pressure","dB",split)
+    save_scenario(sid,serving,evaluation,extras=extras)
+
+def prepare_all(*, offline=False, dataset_ids=None):
+    """Prepare only requested registered packages, acquiring their declared sources."""
+    selected = list(dict.fromkeys(dataset_id(sid) for sid in (SCENARIO_IDS if dataset_ids is None else dataset_ids)))
+    if dataset_ids is None:
+        selected = [sid for sid in selected if get_dataset(sid)["preparation_handler"] != "imported"]
+    if not selected:
+        raise ValueError("Choose at least one dataset to prepare.")
+    sources = {sid: scenario_sources(sid) for sid in selected}
+    handlers = {"analytics": prepare_analytics, "catalog": prepare_catalog, "prediction": prepare_prediction}
+    descriptors = {sid: get_dataset(sid) for sid in selected}
+    for sid, descriptor in descriptors.items():
+        if descriptor["preparation_handler"] not in handlers:
+            raise ValueError(f"Dataset {sid} is prepared through its import workflow.")
+    assets = acquire(offline=offline, source_ids=list(dict.fromkeys(
+        source["id"] for sid in selected for source in sources[sid]
+    )))
+    for sid in selected:
+        handler = descriptors[sid]["preparation_handler"]
+        format_id = scenario_specification(sid).get("preparation", {}).get("format")
+        if handler == "catalog" and format_id == "record_csv_v1":
+            prepare_record_dataset(sid, assets)
+        elif handler == "prediction" and format_id == "airfoil_numeric_v1":
+            prepare_airfoil(sid, assets)
+        elif format_id is not None:
+            raise ValueError(f"Unsupported preparation format: {format_id}")
+        else:
+            handlers[handler](assets)

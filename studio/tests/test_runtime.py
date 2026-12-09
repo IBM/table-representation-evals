@@ -191,9 +191,13 @@ class RunLifecycleTests(unittest.TestCase):
         self.assertIsNone(self.engine.store.cached(run["provenance"]["content_hash"]))
 
     def test_replay_rejects_changed_calibration_even_when_winner_is_unchanged(self):
-        calibration = {"grounded-analytics:table": {"recipes": {"tfidf": {"quality": .5, "latency_ms": 2}}}}
-        self.engine.calibration_path.write_text(json.dumps(calibration))
         request = self.request.model_copy(update={"policy": "task_aware"})
+        payload = fixture(request.scenario_id)
+        data_hash = retrieval.digest({"tables": payload["tables"], "metadata": payload.get("metadata", {})})
+        calibration = {"grounded-analytics:table": {
+            "calibration_identity": self.engine.calibration_identity(request, data_hash),
+            "recipes": {"tfidf": {"quality": .5, "latency_ms": 2}}}}
+        self.engine.calibration_path.write_text(json.dumps(calibration))
         run = self.engine.submit(request, wait=True)
         calibration["grounded-analytics:table"]["recipes"]["tfidf"]["quality"] = .6
         self.engine.calibration_path.write_text(json.dumps(calibration))

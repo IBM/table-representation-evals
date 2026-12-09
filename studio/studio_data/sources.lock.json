@@ -81,6 +81,28 @@
       "origin": "TabArena published LinearModel raw artifact; only split indices and targets used, not its model predictions",
       "terms_reference": "https://github.com/autogluon/tabarena",
       "retrieval_note": "Direct OpenML split endpoint returned server error on 2026-12-04; this published task363631 repeat0/fold0 artifact records 35960 training and17980 test IDs, all target values match dataset46923v9."
+    },
+    {
+      "id": "dblp-acm",
+      "filename": "dblp-acm.zip",
+      "url": "https://pages.cs.wisc.edu/~anhai/data1/deepmatcher_data/Structured/DBLP-ACM/dblp_acm_exp_data.zip",
+      "sha256": "a15b752ffc318a714690cf13286d31c2012f686525803ca803c392ceff4aa4f3",
+      "bytes": 269298,
+      "origin": "DeepMatcher SIGMOD2018 structured DBLP–ACM experimental release; original bibliographic data from the Leipzig entity-resolution benchmark",
+      "terms_reference": "https://github.com/anhaidgroup/deepmatcher/blob/master/Datasets.md",
+      "original_terms_reference": "https://dbs.uni-leipzig.de/research/projects/benchmark-datasets-for-entity-resolution",
+      "original_license_url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "airfoil-self-noise",
+      "filename": "airfoil-self-noise.zip",
+      "url": "https://archive.ics.uci.edu/static/public/291/airfoil%2Bself%2Bnoise.zip",
+      "sha256": "5c7767ba53ad827d3f48ba1eb9434117f4892df8f10bc4c99e118a9e8a7ae07c",
+      "bytes": 60126,
+      "origin": "UCI Airfoil Self-Noise (Brooks, Pope, Marcolini, 1989)",
+      "terms_reference": "https://archive.ics.uci.edu/dataset/291/airfoil%2Bself-noise",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/"
     }
   ]
 }

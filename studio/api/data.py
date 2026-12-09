@@ -5,46 +5,10 @@ from __future__ import annotations
 import copy
 import importlib
 from studio_data.store import DataUnavailable, scenario_sources, scenario_specification
+from studio_data.registry import ScenarioMapping, get_scenario, get_dataset
 
 
-SCENARIOS = {
-    "grounded-analytics": {
-        "id": "grounded-analytics", "title": "Find the right data",
-        "subtitle": "Meaning and relationships", "question": "Can I find the records that answer my question—and notice when relationships change?",
-        "description": "Discover tables, ground a phrase to real columns and values, then test what a representation preserves.",
-        "operations": ["search", "compare"], "primer_url": "/docs/primers/lab.html#relationships",
-        "guide": [
-            {"title": "Discover", "body": "Start with a question. Inspect real candidate tables and where a result came from."},
-            {"title": "Inspect", "body": "Compare table, column, and value evidence. Matching a table is only the first step."},
-            {"title": "Challenge", "body": "Reorder whole records, then move values in one column. Inspect the changed relationships and a read-only count."},
-            {"title": "Choose", "body": "Compare measured outcomes, inspect the actual inputs, and export a replayable recipe."},
-        ],
-    },
-    "catalog-matching": {
-        "id": "catalog-matching", "title": "Match the same product",
-        "subtitle": "Similarity and identity", "question": "Are these two listings the same product, or just similar?",
-        "description": "Retrieve catalog records, inspect attribute conflicts, and distinguish annotated matches from unknown pairs.",
-        "operations": ["search"], "primer_url": "/docs/primers/lab.html#identity",
-        "guide": [
-            {"title": "Discover", "body": "Choose a product and retrieve candidate records for the same entity."},
-            {"title": "Inspect", "body": "Compare actual attributes. A similar description can hide a different variant."},
-            {"title": "Challenge", "body": "Change representation or serialization, preserving the original records and candidate scope."},
-            {"title": "Choose", "body": "Inspect annotated positive, negative, and unknown pairs before saving the evidence."},
-        ],
-    },
-    "prediction-readiness": {
-        "id": "prediction-readiness", "title": "Predict a value",
-        "subtitle": "Information for prediction", "question": "Does this representation keep the information needed to predict a value?",
-        "description": "Compare fitted pipelines on a held-out record and inspect error across the declared evaluation split.",
-        "operations": ["predict"], "primer_url": "/docs/primers/lab.html#prediction",
-        "guide": [
-            {"title": "Discover", "body": "Choose a held-out feature record. Its observed target was excluded from inference."},
-            {"title": "Inspect", "body": "Compare predictions and observed error, then look at the full held-out metric."},
-            {"title": "Challenge", "body": "Edit features for a what-if prediction. The edited record has no known actual value."},
-            {"title": "Choose", "body": "Inspect split, preprocessing, artifact, and cost evidence before selecting a pipeline."},
-        ],
-    },
-}
+SCENARIOS = ScenarioMapping()
 
 
 def load_scenario(scenario_id: str) -> dict:
@@ -127,6 +91,7 @@ def source_manifest(scenario_id: str) -> dict:
 def summary(scenario_id: str, payload: dict | None = None, error: str | None = None) -> dict:
     result = copy.deepcopy(SCENARIOS[scenario_id])
     result.pop("guide", None)
+    result["origin"] = get_dataset(scenario_id)["origin"]
     if payload is None:
         result.update(data_status="unavailable", dataset=source_manifest(scenario_id).get("dataset", {}),
                       counts={"tables": 0, "records": 0}, reason=error or "Data is not prepared.")
@@ -134,6 +99,8 @@ def summary(scenario_id: str, payload: dict | None = None, error: str | None = N
         metadata = payload.get("metadata", {})
         result.update(data_status="ready", dataset=metadata.get("dataset", metadata.get("name", metadata)),
                       counts={"tables": len(payload["tables"]), "records": sum(len(t["rows"]) for t in payload["tables"])})
+        if result["origin"] == "synthetic_constructed":
+            result.update(label_origin=metadata.get("label_origin"), generation=metadata.get("generation"))
     return result
 
 
@@ -149,15 +116,13 @@ def detail(scenario_id: str, payload: dict, preview_limit: int = 80) -> dict:
     else:
         result["records"] = [dict(r, id=str(r["id"]), label=str(r.get("label", next(iter(r.get("values", {}).values()), r["id"]))), table_id=t["id"])
                              for t in payload["tables"] for r in t["rows"][:30]][:100]
-    result["default_request"] = payload.get("default_request", {
-        "scenario_id": scenario_id, "operation": "predict" if scenario_id == "prediction-readiness" else "search",
-        "level": "row" if scenario_id in {"catalog-matching", "prediction-readiness"} else "table",
-        "recipe_ids": [] if scenario_id == "prediction-readiness" else ["tfidf", "minilm"],
-    })
+    descriptor = get_scenario(scenario_id)
+    result["default_request"] = {**descriptor["default_request"], **payload.get("default_request", {}),
+                                 "scenario_id": scenario_id}
     if result["examples"]:
         ex = result["examples"][0]
         result["default_request"].update({k: ex[k] for k in ("query", "record_id", "table_id", "witness") if ex.get(k) is not None})
         result["default_request"]["example_id"] = ex.get("id")
-    elif result["records"] and scenario_id != "grounded-analytics":
+    elif result["records"] and descriptor["task_family"] != "analytics":
         result["default_request"]["record_id"] = result["records"][0]["id"]
     return result

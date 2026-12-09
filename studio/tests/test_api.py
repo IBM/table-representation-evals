@@ -47,7 +47,7 @@ def fixture(scenario="grounded-analytics"):
     return payload
 
 
-def test_capabilities():
+def test_capabilities(dataset_id=None):
     return [
         {"id": "tfidf", "label": "TF-IDF", "kind": "lexical", "operations": ["search", "compare"], "levels": ["table", "column", "cell", "row", "workflow"], "available": True},
         {"id": "exact", "label": "Exact", "kind": "exact", "operations": ["compare"], "levels": ["table"], "available": True},
@@ -69,7 +69,11 @@ class BackendTests(unittest.TestCase):
         patcher = patch("api.engine.capabilities", test_capabilities)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.engine = Engine(Path(self.temp.name), data_loader=lambda sid: self.payloads[sid], evaluation_loader=lambda sid: self.evaluations[sid])
+        def load_fixture(sid):
+            if sid not in self.payloads:
+                raise data.DataUnavailable("No prepared fixture for this registered dataset.")
+            return self.payloads[sid]
+        self.engine = Engine(Path(self.temp.name), data_loader=load_fixture, evaluation_loader=lambda sid: self.evaluations.get(sid, {"available": False}))
         self.addCleanup(self.engine.close)
 
     def request(self, **kwargs):
@@ -134,7 +138,7 @@ class BackendTests(unittest.TestCase):
         self.assertIsNone(unannotated["results"][0]["metrics"])
 
     def test_prediction_target_in_input_or_override_is_rejected(self):
-        request = self.request(scenario_id="prediction-readiness", operation="predict", recipe_ids=["test-predictor"], record_id="test-1", feature_overrides={"price": 9})
+        request = self.request(scenario_id="prediction-readiness", operation="predict", level="row", recipe_ids=["test-predictor"], record_id="test-1", feature_overrides={"price": 9})
         with self.assertRaisesRegex(ValueError, "never the target"):
             self.engine.submit(request, wait=True)
         leaking = self.payloads["prediction-readiness"]["tables"][0]
@@ -145,11 +149,11 @@ class BackendTests(unittest.TestCase):
 
     def test_what_if_has_no_observed_truth_or_per_record_error(self):
         calls = []
-        def predict(record_id, recipe_ids, feature_overrides):
+        def predict(record_id, recipe_ids, feature_overrides, *, dataset_id="prediction-readiness"):
             calls.append(feature_overrides)
             return [{"recipe_id": "test-predictor", "prediction": 12.0, "actual": 10.0, "error": 2.0, "absolute_error": 2.0, "metrics": {"rmse": 3.0}}]
         with patch("api.engine.prediction_module", return_value=types.SimpleNamespace(predict=predict)):
-            run = self.engine.submit(self.request(scenario_id="prediction-readiness", operation="predict", recipe_ids=["test-predictor"], record_id="test-1", feature_overrides={"size": 4.0}), wait=True)
+            run = self.engine.submit(self.request(scenario_id="prediction-readiness", operation="predict", level="row", recipe_ids=["test-predictor"], record_id="test-1", feature_overrides={"size": 4.0}), wait=True)
         result = run["results"][0]
         self.assertTrue(result["what_if"])
         self.assertIsNone(result["actual"])
@@ -185,12 +189,13 @@ class BackendTests(unittest.TestCase):
 
     def test_measured_budget_filters_recipes_and_refuses_infeasible_budget(self):
         registry = test_capabilities() + [{"id": "minilm", "label": "MiniLM", "kind": "embedding", "operations": ["search"], "levels": ["table"], "available": True}]
-        self.engine.calibration_path.write_text(json.dumps({"grounded-analytics:table": {"recipes": {
+        request = self.request(policy="task_aware", recipe_ids=["tfidf", "minilm"], budget_ms=5)
+        self.engine.calibration_path.write_text(json.dumps({"grounded-analytics:table": {
+            "calibration_identity": self.engine.calibration_identity(request, "test"), "recipes": {
             "tfidf": {"quality": .4, "latency_p95_ms": 2, "direction": "higher"},
             "minilm": {"quality": .8, "latency_p95_ms": 20, "direction": "higher"},
         }}}))
         with patch("api.engine.capabilities", return_value=registry):
-            request = self.request(policy="task_aware", recipe_ids=["tfidf", "minilm"], budget_ms=5)
             selected, decision = self.engine._select(request, {}, "test")
             self.assertEqual(selected, ["tfidf"])
             self.assertTrue(decision["budget_verified"])
@@ -200,10 +205,15 @@ class BackendTests(unittest.TestCase):
                 self.engine._select(request.model_copy(update={"budget_ms": 1}), {}, "test")
 
     def test_planned_workflow_executes_each_level_and_records_candidate_transfer(self):
-        profiles = {f"grounded-analytics:{level}": {"recipes": {"tfidf": {"quality": .5, "latency_p95_ms": 1, "direction": "higher"}}}
+        request = self.request(level="workflow", policy="task_aware", budget_ms=10)
+        payload = self.payloads[request.scenario_id]
+        data_hash = retrieval.digest({"tables": payload["tables"], "metadata": payload.get("metadata", {})})
+        profiles = {f"grounded-analytics:{level}": {
+                    "calibration_identity": self.engine.calibration_identity(request.model_copy(update={"level": level}), data_hash),
+                    "recipes": {"tfidf": {"quality": .5, "latency_p95_ms": 1, "direction": "higher"}}}
                     for level in ("table", "column", "cell")}
         self.engine.calibration_path.write_text(json.dumps(profiles))
-        run = self.engine.submit(self.request(level="workflow", policy="task_aware", budget_ms=10), wait=True)
+        run = self.engine.submit(request, wait=True)
         self.assertEqual(run["status"], "completed")
         self.assertEqual([r["level"] for r in run["results"]], ["table", "column", "cell"])
         self.assertEqual(len(run["selection"]["operator_plan"]), 3)

@@ -16,7 +16,8 @@ import time
 import numpy as np
 
 from api import data, retrieval
-from api.engine import Engine, ROOT
+from api.engine import Engine, ROOT, calibration_identity
+from studio_data import registry as task_registry
 from api.models import RunRequest
 
 
@@ -29,7 +30,7 @@ def artifact_reference(path: Path) -> str:
 
 def select_queries(scenario_id: str, evaluation: dict, split: str, level: str, limit: int) -> tuple[list[dict], dict]:
     subset = copy.deepcopy(evaluation)
-    if scenario_id == "catalog-matching":
+    if task_registry.task_for_scenario(scenario_id)["family"] == "record_retrieval":
         source_split = "valid" if split == "development" else "test"
         subset["pairs"] = [pair for pair in evaluation.get("pairs", []) if pair.get("split") == source_split]
         positive_ids = {str(pair["left_id"]) for pair in subset["pairs"] if pair.get("label") == 1}
@@ -37,7 +38,7 @@ def select_queries(scenario_id: str, evaluation: dict, split: str, level: str, l
         query_ids = sorted(positive_ids - guided)
         queries = [{"id": q, "record_id": q, "query": ""} for q in query_ids[:limit]]
         subset.setdefault("metadata", {})["active_evaluation_split"] = source_split
-    elif scenario_id == "grounded-analytics":
+    elif task_registry.task_for_scenario(scenario_id)["family"] == "analytics":
         subset["queries"] = [q for q in evaluation.get("queries", []) if q.get("split") == split]
         required_key = {"table": "table_ids", "column": "column_ids", "cell": "value_targets", "workflow": "table_ids"}[level]
         eligible = [q for q in subset["queries"] if q.get(required_key)]
@@ -62,7 +63,7 @@ def required_levels(query: dict, level: str) -> set[str]:
 
 def evaluate(scenario_id: str, recipe_ids: list[str], split: str = "development", level: str | None = None,
              limit: int = 16, k: int = 10, artifact_root: Path | None = None) -> dict:
-    level = level or ("row" if scenario_id == "catalog-matching" else "table")
+    level = level or ("row" if task_registry.task_for_scenario(scenario_id)["family"] == "record_retrieval" else "table")
     full_evaluation = data.load_evaluation(scenario_id)
     queries, subset = select_queries(scenario_id, full_evaluation, split, level, limit)
     engine = Engine(artifact_root, evaluation_loader=lambda sid: subset)
@@ -73,7 +74,7 @@ def evaluate(scenario_id: str, recipe_ids: list[str], split: str = "development"
         for index, query in enumerate(queries):
             request = RunRequest(scenario_id=scenario_id, operation="search", recipe_ids=recipe_ids,
                                  query=query.get("query", ""), record_id=query.get("record_id"), level=level, k=k,
-                                 evaluation_query_id=query["id"] if scenario_id == "grounded-analytics" else None)
+                                 evaluation_query_id=query["id"] if task_registry.task_for_scenario(scenario_id)["family"] == "analytics" else None)
             run = engine.submit(request, wait=True, force=True)
             cases.append({"query_id": query["id"], "run_id": run["id"], "status": run["status"], "request": run["request"],
                           "content_hash": run["provenance"]["content_hash"], "results": run["results"], "errors": run["errors"]})
@@ -132,6 +133,7 @@ def evaluate(scenario_id: str, recipe_ids: list[str], split: str = "development"
             "data_hash": retrieval.digest({"tables": payload["tables"], "metadata": payload.get("metadata", {})}),
             "data": payload.get("metadata", {}), "label_protocol": subset.get("metadata", {}),
             "evaluation_hash": retrieval.digest(subset),
+            "calibration_identity": calibration_identity(request, retrieval.digest({"tables": payload["tables"], "metadata": payload.get("metadata", {})})),
             "source": engine._code, "benchmark": engine._benchmark,
             "elapsed_seconds": time.perf_counter() - started,
             "limitations": ["Bounded demo slice; not a rerun of the full paper benchmark.",
@@ -159,7 +161,7 @@ def evaluate(scenario_id: str, recipe_ids: list[str], split: str = "development"
 def evaluate_policy(scenario_id: str, recipe_ids: list[str], budgets: list[float], level: str | None = None,
                     limit: int = 24, k: int = 10) -> dict:
     """Execute measured static policies on untouched evaluation labels."""
-    level = level or ("row" if scenario_id == "catalog-matching" else "table")
+    level = level or ("row" if task_registry.task_for_scenario(scenario_id)["family"] == "record_retrieval" else "table")
     queries, subset = select_queries(scenario_id, data.load_evaluation(scenario_id), "evaluation", level, limit)
     engine = Engine(evaluation_loader=lambda sid: subset)
     cases, policies = [], {}
@@ -169,7 +171,7 @@ def evaluate_policy(scenario_id: str, recipe_ids: list[str], budgets: list[float
             for index, query in enumerate(queries):
                 request = RunRequest(scenario_id=scenario_id, operation="search", recipe_ids=recipe_ids,
                                      query=query.get("query", ""), record_id=query.get("record_id"), level=level, k=k,
-                                     evaluation_query_id=query["id"] if scenario_id == "grounded-analytics" else None,
+                                     evaluation_query_id=query["id"] if task_registry.task_for_scenario(scenario_id)["family"] == "analytics" else None,
                                      policy="task_aware", budget_ms=budget)
                 try:
                     run = engine.submit(request, wait=True, force=True)
@@ -231,7 +233,7 @@ def evaluate_policy(scenario_id: str, recipe_ids: list[str], budgets: list[float
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scenario", choices=["grounded-analytics", "catalog-matching"], required=True)
+    parser.add_argument("--scenario", choices=[sid for sid in data.SCENARIOS if "search" in data.SCENARIOS[sid]["operations"]], required=True)
     parser.add_argument("--split", choices=["development", "evaluation"], default="development")
     parser.add_argument("--level", choices=["table", "column", "cell", "row", "workflow"])
     parser.add_argument("--recipes", default="tfidf,minilm")

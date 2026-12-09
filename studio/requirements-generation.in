@@ -1,0 +1,2 @@
+# Optional, isolated constructed-data provider; never installed in the main environment.
+mimesis==22.2.0

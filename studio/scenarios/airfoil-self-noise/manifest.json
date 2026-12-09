@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "kind": "scenario_specification",
+  "scenario_id": "airfoil-self-noise",
+  "dataset": {
+    "dataset": "Airfoil Self-Noise",
+    "version": "UCI291 SHA-pinned release / Studio settings split v1",
+    "origin": "real_acquired",
+    "target": "scaled_sound_pressure",
+    "target_column": "scaled_sound_pressure",
+    "target_name": "Scaled sound pressure",
+    "unit": "dB",
+    "feature_names": [
+      "frequency_hz",
+      "attack_angle_deg",
+      "chord_length_m",
+      "velocity_m_s",
+      "displacement_thickness_m"
+    ],
+    "supported_recipes": [
+      "raw-xgb",
+      "minilm-xgb"
+    ],
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://archive.ics.uci.edu/dataset/291/airfoil%2Bself-noise",
+    "citation": "Brooks, T., Pope, D., & Marcolini, M. (1989). Airfoil Self-Noise. UCI Machine Learning Repository. DOI:10.24432/C5VW2C.",
+    "limitations": [
+      "Studio settings split uses angle, chord, velocity, and displacement thickness as groups; it is not the OpenML/TabArena task363612 split.",
+      "Group separation controls the declared settings only, not every possible physical dependence.",
+      "Native TabDPT has not been fitted or verified for this package."
+    ]
+  },
+  "preparation": {
+    "source_ids": [
+      "airfoil-self-noise"
+    ],
+    "format": "airfoil_numeric_v1"
+  }
+}
