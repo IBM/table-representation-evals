@@ -18,6 +18,8 @@ from pydantic import Field
 
 from . import registry, store
 from .contracts import Contract, DatasetPackage, IDENTIFIER_PATTERN, ScenarioTemplate
+from .paths import child_path
+from .errors import InputValidationError
 
 
 MAX_SOURCE_BYTES = 5_000_000
@@ -117,8 +119,8 @@ def _csv(text, source, diagnostics, *, max_bytes=MAX_SOURCE_BYTES, max_rows=MAX_
         if not rows:
             diagnostics.add("error", "empty_csv", "The CSV needs at least one data row.", source=source)
         return headers, rows
-    except csv.Error as exc:
-        diagnostics.add("error", "malformed_csv", f"CSV parsing failed: {exc}", source=source, row=reader.line_num)
+    except csv.Error:
+        diagnostics.add("error", "malformed_csv", "CSV parsing failed. Check quoting and field boundaries near the reported row.", source=source, row=reader.line_num)
         return [], []
 
 
@@ -288,7 +290,7 @@ def build_record_payloads(value: RecordImportSpec | dict) -> dict:
     spec, preview, rendered, pairs = _analyze(value)
     if not preview["valid"]:
         message = next(item["message"] for item in preview["diagnostics"] if item["severity"] == "error")
-        raise ValueError(f"Record data validation failed: {message}")
+        raise InputValidationError(f"Record data validation failed: {message}")
     serving, evaluation = _payloads(spec, preview, rendered, pairs)
     return {"serving": serving, "evaluation": evaluation, "preview": preview}
 
@@ -345,20 +347,20 @@ def _descriptors(spec, preview):
 
 def _check_existing(folder, fingerprint, identity):
     try:
-        manifest = json.loads((folder / "manifest.json").read_text())
+        manifest = json.loads(child_path(folder, "manifest.json").read_text())
         if manifest.get("import_fingerprint") != fingerprint or manifest.get("preparation_identity") != identity:
-            raise ValueError("An existing package has different content or preparation identity; choose a new dataset ID.")
+            raise InputValidationError("An existing package has different content or preparation identity; choose a new dataset ID.")
         if manifest.get("benchmark", {}).get("source_hash") != store.benchmark_provenance()["source_hash"]:
-            raise ValueError("The existing package uses a different benchmark source; choose a new dataset ID.")
+            raise InputValidationError("The existing package uses a different benchmark source; choose a new dataset ID.")
         if set(manifest["artifacts"]) != {"serving", "evaluation", "import_spec"}:
-            raise ValueError("The existing package is incomplete; its immutable contents will not be overwritten.")
+            raise InputValidationError("The existing package is incomplete; its immutable contents will not be overwritten.")
         for reference in manifest["artifacts"].values():
-            path = (folder / reference["path"]).resolve()
-            if not path.is_relative_to(folder.resolve()) or not path.is_file() or store.sha256(path) != reference["sha256"]:
-                raise ValueError("The existing package is incomplete or changed; its immutable contents will not be overwritten.")
+            path = child_path(folder, reference["path"])
+            if not path.is_file() or store.sha256(path) != reference["sha256"]:
+                raise InputValidationError("The existing package is incomplete or changed; its immutable contents will not be overwritten.")
         return manifest
     except (OSError, KeyError, json.JSONDecodeError) as exc:
-        raise ValueError("The existing package is incomplete; its contents will not be overwritten.") from exc
+        raise InputValidationError("The existing package is incomplete; its contents will not be overwritten.") from exc
 
 
 def import_records(value: RecordImportSpec | dict, expected_fingerprint: str) -> dict:
@@ -366,30 +368,28 @@ def import_records(value: RecordImportSpec | dict, expected_fingerprint: str) ->
     spec, preview, rendered, pairs = _analyze(value)
     if not preview["valid"]:
         message = next(item["message"] for item in preview["diagnostics"] if item["severity"] == "error")
-        raise ValueError(f"Import validation failed: {message}")
+        raise InputValidationError(f"Import validation failed: {message}")
     if expected_fingerprint != preview["fingerprint"]:
-        raise ValueError("The import differs from its preview. Preview the current files and mappings again.")
+        raise InputValidationError("The import differs from its preview. Preview the current files and mappings again.")
     dataset, scenario = _descriptors(spec, preview)
     identity = store.preparation_identity_for(dataset, [])
     identifier = preview["dataset_id"]
     with _IMPORT_LOCK:
         existing_ids = set(registry.dataset_ids()) | set(registry.scenario_ids())
-        base = (store.DATA_ROOT / "prepared").resolve()
-        folder = base / identifier
-        if folder.is_symlink():
-            raise ValueError("An import package cannot be a symbolic link.")
+        base = child_path(store.DATA_ROOT, "prepared")
+        folder = child_path(base, identifier)
         registered = identifier in existing_ids
         if registered:
             existing = registry.get_dataset(identifier)
             if existing != dataset or registry.get_scenario(identifier)["dataset_id"] != identifier:
-                raise ValueError("The dataset ID is already registered with different content; choose a new ID.")
+                raise InputValidationError("The dataset ID is already registered with different content; choose a new ID.")
         if folder.exists():
             _check_existing(folder, preview["fingerprint"], identity)
         elif registered:
-            raise ValueError("Registered package files are missing; restore them or choose a new dataset ID.")
+            raise InputValidationError("Registered package files are missing; restore them or choose a new dataset ID.")
         else:
             base.mkdir(parents=True, exist_ok=True)
-            pending = Path(tempfile.mkdtemp(prefix=f".import-{identifier}-", dir=base))
+            pending = Path(tempfile.mkdtemp(prefix=".import-", dir=base))
             try:
                 serving, evaluation = _payloads(spec, preview, rendered, pairs)
                 benchmark = store.benchmark_provenance()

@@ -175,6 +175,27 @@ class RegressionTests(unittest.TestCase):
         self.assertFalse(preview["valid"])
         self.assertTrue(any("overlap" in item["message"] for item in preview["diagnostics"]))
 
+    def test_incidental_split_exception_details_stay_out_of_diagnostics(self):
+        with patch.object(regression, "validate_split", side_effect=ValueError("private split context")):
+            preview = regression.preview_regression(self.spec())
+        self.assertFalse(preview["valid"])
+        self.assertNotIn("private split context", json.dumps(preview))
+        self.assertTrue(any(item["code"] == "invalid_split" for item in preview["diagnostics"]))
+
+    def test_repeat_import_rejects_symlinked_manifests_and_artifacts(self):
+        self.publish()
+        folder = self.data_root / "prepared/numeric-fixture"
+        for name in ("manifest.json", "features.parquet"):
+            path = folder / name
+            original = path.read_bytes()
+            relocated = folder / ("original-" + name)
+            path.rename(relocated)
+            path.symlink_to(relocated)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "symbolic"):
+                self.publish()
+            self.assertEqual(relocated.read_bytes(), original)
+            path.unlink(); relocated.rename(path)
+
     def test_group_and_random_splits_are_deterministic_and_disjoint(self):
         for method in ("group", "random"):
             spec=self.spec();spec["split"]={"method":method,"seed":42}

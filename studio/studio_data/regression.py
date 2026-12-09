@@ -17,6 +17,8 @@ from typing import Literal
 from . import registry, store
 from .contracts import Contract, DatasetPackage, IDENTIFIER_PATTERN, ScenarioTemplate
 from .record_import import CSVSource, Diagnostics, _csv, _IMPORT_LOCK
+from .paths import child_path
+from .errors import InputValidationError
 
 DEFAULT_DATASET = "prediction-readiness"
 
@@ -46,8 +48,8 @@ def fitting_identity():
 def artifact_folder(dataset_id=DEFAULT_DATASET):
     identifier = registry.dataset_id(dataset_id)
     if "regression" not in registry.get_dataset(identifier)["task_ids"]:
-        raise ValueError("Choose a registered numeric regression dataset.")
-    return store.DATA_ROOT / "prepared" / identifier
+        raise InputValidationError("Choose a registered numeric regression dataset.")
+    return store.prepared_folder(identifier)
 
 
 def context(dataset_id=DEFAULT_DATASET):
@@ -89,9 +91,9 @@ def training_data(dataset_id=DEFAULT_DATASET):
         raise store.DataUnavailable("Regression targets must be finite numbers.")
     validate_split(value["split"], len(frame))
     if len(set(labels[value["split"]["train_ids"]])) < 2:
-        raise ValueError("Training targets need at least two distinct values.")
+        raise InputValidationError("Training targets need at least two distinct values.")
     if frame.iloc[value["split"]["train_ids"]].isna().all().any():
-        raise ValueError("Every feature needs an observed value in training.")
+        raise InputValidationError("Every feature needs an observed value in training.")
     store.verified_artifact(value["id"], "evaluation")
     return dict(value, frame=frame, labels=labels)
 
@@ -101,16 +103,16 @@ def validate_split(split, count):
     for name in ("train_ids", "development_ids", "test_ids"):
         values = split.get(name)
         if not isinstance(values, list) or len(values) < 2 or any(type(i) is not int or i < 0 or i >= count for i in values):
-            raise ValueError("Each split needs at least two valid source-row positions.")
+            raise InputValidationError("Each split needs at least two valid source-row positions.")
         if len(set(values)) != len(values) or seen.intersection(values):
-            raise ValueError("Regression splits must contain unique, disjoint row positions.")
+            raise InputValidationError("Regression splits must contain unique, disjoint row positions.")
         seen.update(values)
 
 
 def group_split(groups, seed=42):
     unique = sorted(set(groups))
     if len(unique) < 10:
-        raise ValueError("Group splitting requires at least ten distinct groups.")
+        raise InputValidationError("Group splitting requires at least ten distinct groups.")
     order = np.random.default_rng(seed).permutation(len(unique))
     n, m = int(.6 * len(unique)), int(.2 * len(unique))
     split = {"seed": seed, "method": "group_60_20_20", "group_counts": {},
@@ -125,9 +127,9 @@ def group_split(groups, seed=42):
 def payloads(identifier, title, frame, labels, row_ids, split, target, unit, *, target_name=None, metadata=None):
     validate_split(split, len(frame))
     if target in frame.columns or len(set(row_ids)) != len(frame) or len(labels) != len(frame):
-        raise ValueError("Regression features, target, or row IDs are invalid.")
+        raise InputValidationError("Regression features, target, or row IDs are invalid.")
     if not np.isfinite(labels).all():
-        raise ValueError("Targets must be finite numbers.")
+        raise InputValidationError("Targets must be finite numbers.")
     split = dict(split)
     split["identity"] = store.canonical_hash({key: value for key, value in split.items() if key != "identity"})
     mapping = {part: [row_ids[i] for i in split[part + "_ids"]] for part in ("train", "development", "test")}
@@ -187,11 +189,11 @@ class SplitSpec(Contract):
     @model_validator(mode="after")
     def consistent(self):
         if (self.method == "provided") != (self.column is not None):
-            raise ValueError("A split column is required only for provided splits.")
+            raise InputValidationError("A split column is required only for provided splits.")
         if self.method == "group" and not self.group_columns:
-            raise ValueError("Group splitting requires grouping columns.")
+            raise InputValidationError("Group splitting requires grouping columns.")
         if len(set(self.group_columns)) != len(self.group_columns):
-            raise ValueError("Grouping columns must be unique.")
+            raise InputValidationError("Grouping columns must be unique.")
         return self
 
 
@@ -272,13 +274,15 @@ def analyze(value):
         if spec.split.group_columns:
             parts = [{groups[i] for i in split[name + "_ids"]} for name in ("train", "development", "test")]
             if parts[0] & parts[1] or parts[0] & parts[2] or parts[1] & parts[2]:
-                raise ValueError("Declared groups overlap across provided splits.")
+                raise InputValidationError("Declared groups overlap across provided splits.")
         if frame.iloc[split["train_ids"]].isna().all().any():
-            raise ValueError("Every feature needs a nonmissing training value.")
+            raise InputValidationError("Every feature needs a nonmissing training value.")
         if len(set(labels[i] for i in split["train_ids"])) < 2:
-            raise ValueError("Training targets need at least two distinct values.")
-    except ValueError as exc:
-        diagnostics.add("error", "invalid_split", str(exc))
+            raise InputValidationError("Training targets need at least two distinct values.")
+    except InputValidationError as exc:
+        diagnostics.add("error", "invalid_split", exc.public_detail)
+    except ValueError:
+        diagnostics.add("error", "invalid_split", "The declared split could not be validated. Review the split method and source rows.")
     task = registry.get_task("regression")
     task.pop("title", None)
     for metric in task["metrics"]: metric.pop("title", None)
@@ -299,8 +303,8 @@ def preview_regression(value):
 
 def import_regression(value, expected_fingerprint):
     spec, preview, frame, labels, row_ids, split = analyze(value)
-    if not preview["valid"]: raise ValueError("Regression validation failed: " + next(item["message"] for item in preview["diagnostics"] if item["severity"] == "error"))
-    if preview["fingerprint"] != expected_fingerprint: raise ValueError("The import differs from its preview; preview again.")
+    if not preview["valid"]: raise InputValidationError("Regression validation failed: " + next(item["message"] for item in preview["diagnostics"] if item["severity"] == "error"))
+    if preview["fingerprint"] != expected_fingerprint: raise InputValidationError("The import differs from its preview; preview again.")
     identifier = preview["dataset_id"]
     dataset = DatasetPackage(id=identifier, title=spec.title, version=preview["fingerprint"], task_ids=["regression"], origin="real_imported", preparation_handler="imported",
                              specification={"schema_version": 2, "scenario_id": identifier, "dataset": {"dataset": spec.title, "target": spec.target.column, "unit": spec.target.unit},
@@ -309,24 +313,23 @@ def import_regression(value, expected_fingerprint):
                                 question=f"How accurately can these features predict {spec.target.name}?", primer_url="/docs/primers/lab.html#prediction").model_dump(mode="json")
     identity = store.preparation_identity_for(dataset, [])
     with _IMPORT_LOCK:
-        base = store.DATA_ROOT / "prepared"
-        folder = base / identifier
+        base = child_path(store.DATA_ROOT, "prepared")
+        folder = child_path(base, identifier)
         registered = identifier in set(registry.dataset_ids()) | set(registry.scenario_ids())
         if registered and (registry.get_dataset(identifier) != dataset or registry.get_scenario(identifier)["dataset_id"] != identifier):
-            raise ValueError("Dataset ID already exists with different content.")
-        if folder.is_symlink(): raise ValueError("Import package cannot be a symbolic link.")
+            raise InputValidationError("Dataset ID already exists with different content.")
         if folder.exists():
-            manifest = json.loads((folder / "manifest.json").read_text())
+            manifest = json.loads(child_path(folder, "manifest.json").read_text())
             expected = {"serving", "evaluation", "import_spec", "features", "targets", "row_ids", "split"}
             if manifest.get("import_fingerprint") != preview["fingerprint"] or manifest.get("preparation_identity") != identity or not expected.issubset(manifest.get("artifacts", {})) or set(manifest.get("artifacts", {})) - expected - {"models"}:
-                raise ValueError("Existing immutable package differs or is incomplete.")
+                raise InputValidationError("Existing immutable package differs or is incomplete.")
             if manifest.get("benchmark", {}).get("source_hash") != store.benchmark_provenance()["source_hash"]:
-                raise ValueError("Existing package benchmark source differs.")
+                raise InputValidationError("Existing package benchmark source differs.")
             for reference in manifest["artifacts"].values():
-                path = (folder / reference["path"]).resolve()
-                if not path.is_relative_to(folder.resolve()) or not path.is_file() or store.sha256(path) != reference["sha256"]:
-                    raise ValueError("Existing immutable package contents changed.")
-        elif registered: raise ValueError("Registered package data is missing.")
+                path = child_path(folder, reference["path"])
+                if not path.is_file() or store.sha256(path) != reference["sha256"]:
+                    raise InputValidationError("Existing immutable package contents changed.")
+        elif registered: raise InputValidationError("Registered package data is missing.")
         else:
             base.mkdir(parents=True, exist_ok=True)
             pending = Path(tempfile.mkdtemp(prefix=".regression-", dir=base))

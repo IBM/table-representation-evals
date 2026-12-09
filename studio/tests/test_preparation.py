@@ -63,6 +63,31 @@ class PreparationManifestTests(unittest.TestCase):
         self.assertIn("prepared_at", manifest)
         self.assertEqual(manifest["dataset"]["sources"], [self.asset])
 
+    def test_model_evidence_accepts_configured_root_alias(self):
+        self.save()
+        alias = Path(self.temp.name) / "configured-data-alias"
+        alias.symlink_to(self.data_root, target_is_directory=True)
+        path = alias / "prepared" / self.sid / "models/evaluation.json"
+        store.write_json(path, {"schema_version": 2, "recipes": {"test-only": {}}})
+        store.record_model_evidence(self.sid, path, ["test-only"])
+        manifest = store.prepared_manifest(self.sid)
+        self.assertEqual(manifest["artifacts"]["models"]["path"], "models/evaluation.json")
+        self.assertEqual(store.verified_artifact(self.sid, "models"), path.resolve())
+
+    def test_model_evidence_rejects_descendant_alias_without_changing_manifest(self):
+        self.save()
+        path = self.folder / "models/evaluation.json"
+        store.write_json(path, {"schema_version": 2, "recipes": {"test-only": {}}})
+        manifest = (self.folder / "manifest.json").read_bytes()
+        for target in (path, path.parent):
+            relocated = target.with_name("original-" + target.name)
+            target.rename(relocated)
+            target.symlink_to(relocated, target_is_directory=relocated.is_dir())
+            with self.subTest(target=target.name), self.assertRaisesRegex(ValueError, "symbolic"):
+                store.record_model_evidence(self.sid, path, ["test-only"])
+            self.assertEqual((self.folder / "manifest.json").read_bytes(), manifest)
+            target.unlink(); relocated.rename(target)
+
     def test_source_lock_details_are_visible_before_preparation_without_copied_descriptors(self):
         from api import data
         specification = store.scenario_specification(self.sid)
@@ -154,7 +179,7 @@ class PreparationManifestTests(unittest.TestCase):
         manifest["schema_version"] = 2
         manifest["artifacts"]["serving"]["path"] = "../other/serving.json"
         store.write_json(self.folder / "manifest.json", manifest)
-        with self.assertRaisesRegex(store.DataUnavailable, "escapes"):
+        with self.assertRaisesRegex(store.DataUnavailable, "unsafe storage path"):
             store.load_scenario(self.sid)
 
     def test_model_evidence_requires_declared_matching_checksum(self):

@@ -12,6 +12,7 @@ import re
 from threading import RLock
 from typing import Literal
 import uuid
+import tempfile
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -19,6 +20,7 @@ from api import data
 from api.models import RunRequest
 from studio_data import registry
 from studio_data.contracts import IDENTIFIER_PATTERN
+from studio_data.paths import child_path
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -331,11 +333,7 @@ def _finish(result: dict) -> dict:
 def _draft_path(draft_id: str) -> Path:
     if re.fullmatch(IDENTIFIER_PATTERN, draft_id) is None:
         raise ValueError("Invalid draft identifier.")
-    root = PLANS_ROOT.resolve()
-    path = (root / f"{draft_id}.json").resolve()
-    if not path.is_relative_to(root):
-        raise ValueError("Draft path escapes the plans directory.")
-    return path
+    return child_path(PLANS_ROOT, f"{draft_id}.json")
 
 
 def get_draft(draft_id: str) -> dict:
@@ -368,9 +366,14 @@ def save_draft(body: DraftRequest) -> dict:
         if len(content.encode()) > 128_000:
             raise ValueError("Draft exceeds the supported size.")
         path.parent.mkdir(parents=True, exist_ok=True)
-        pending = path.with_suffix(".pending")
-        pending.write_text(content)
-        pending.replace(path)
+        descriptor, temporary = tempfile.mkstemp(prefix=".draft-", suffix=".pending", dir=path.parent)
+        pending = Path(temporary)
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                stream.write(content)
+            pending.replace(path)
+        finally:
+            pending.unlink(missing_ok=True)
     return draft.model_dump(mode="json")
 
 

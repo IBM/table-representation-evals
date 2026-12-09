@@ -6,6 +6,7 @@ Run commands below from the `studio/` directory in the TEmBed checkout. Keep the
 | --- | --- |
 | `uv` or `npm` missing | Install the [requirements](requirements.md), ensure they are on `PATH`, and retry `setup`. |
 | Missing environment/import | Run `python3 scripts/studio.py setup`; the launcher uses isolated Python 3.12 for the API. |
+| XGBoost cannot load `libomp.dylib` on macOS | Install the OpenMP system runtime with `brew install libomp`, then rerun the failed check or fitting command. Python environment installation alone does not supply this system library. |
 | Modified or invalid benchmark source | Run `python3 scripts/bootstrap.py --check` and inspect `git -C .. status`. Preserve relevant edits for review; use `--development` explicitly for development runs. Release evidence requires clean relevant source. Studio UI/docs edits and ignored preparation outputs do not make the benchmark dirty. |
 | Plain ZIP or standalone Studio folder cannot verify source | Obtain a full TEmBed Git checkout including `studio/`; keep the enclosing benchmark directories and Git metadata. |
 | UI build missing | Run `npm ci --prefix ui` and `npm run build --prefix ui`. |

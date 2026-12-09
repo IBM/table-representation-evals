@@ -1,6 +1,7 @@
 """CSV intake regression checks use synthetic fixtures, separately from acquired data."""
 
 import copy
+import csv
 import hashlib
 import json
 from pathlib import Path
@@ -72,6 +73,30 @@ class RecordImportTests(unittest.TestCase):
         self.assertTrue(response["valid"])
         self.assertEqual(response["headers"], ["id", "name"])
         self.assertEqual(response["rows"], [{"id": "1", "name": "Lamp, deluxe\nBright"}])
+
+    def test_csv_parser_exception_details_stay_out_of_diagnostics(self):
+        reader = unittest.mock.MagicMock()
+        reader.__next__.side_effect = csv.Error("private parser context")
+        reader.line_num = 2
+        with patch.object(record_import.csv, "reader", return_value=reader):
+            response = record_import.inspect_csv("id,name\n1,Lamp\n")
+        self.assertFalse(response["valid"])
+        self.assertNotIn("private parser context", json.dumps(response))
+        self.assertEqual(response["diagnostics"][0]["row"], 2)
+
+    def test_repeat_import_rejects_symlinked_manifests_and_artifacts(self):
+        result = self.publish()
+        folder = self.data_root / "prepared" / result["dataset_id"]
+        for name in ("manifest.json", "serving.json"):
+            path = folder / name
+            original = path.read_bytes()
+            relocated = folder / ("original-" + name)
+            path.rename(relocated)
+            path.symlink_to(relocated)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "symbolic"):
+                self.publish()
+            self.assertEqual(relocated.read_bytes(), original)
+            path.unlink(); relocated.rename(path)
 
     def test_preview_maps_fields_and_discloses_unknown_pairs_without_writing(self):
         preview = record_import.preview_records(self.spec())

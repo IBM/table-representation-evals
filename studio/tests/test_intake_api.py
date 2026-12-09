@@ -12,6 +12,7 @@ from api.engine import Engine
 from api.limits import IntakeBodyLimit
 from api.main import create_app
 from studio_data import registry, store
+from studio_data.errors import InputValidationError
 from test_api import test_capabilities
 
 
@@ -66,6 +67,7 @@ class IntakeAPITests(unittest.TestCase):
         response = self.client.post("/api/datasets/records/import",
                                     json={"spec": spec, "expected_fingerprint": fingerprint})
         self.assertEqual(response.status_code, 422)
+        self.assertIn("Preview", response.json()["detail"])
         self.assertNotIn("independent-records", registry.dataset_ids())
 
     def test_inspection_parses_quoted_headers(self):
@@ -73,6 +75,40 @@ class IntakeAPITests(unittest.TestCase):
                                     json={"csv_text": 'id,"product,name"\n1,"lamp, blue"\n'})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("product,name", response.json()["headers"])
+
+    def test_unexpected_intake_failures_are_logged_without_http_disclosure(self):
+        private_detail = "Cannot read /private/intake/secret.csv: private-test-token"
+        record = self.specification()
+        numeric = {"title": "Test numeric data",
+                   "source": {"name": "Source", "csv_text": "id,x,target\na,1,2\n", "id_column": "id"},
+                   "features": [{"id": "x", "name": "X", "column": "x"}],
+                   "target": {"column": "target", "name": "Target", "unit": "units"},
+                   "split": {"method": "random"}}
+        operations = (
+            ("inspect_csv", "/records/inspect", {"csv_text": "id,title\na,lamp\n"}),
+            ("preview_records", "/records/preview", record),
+            ("import_records", "/records/import", {"spec": record, "expected_fingerprint": "0" * 64}),
+            ("preview_regression", "/regression/preview", numeric),
+            ("import_regression", "/regression/import", {"spec": numeric, "expected_fingerprint": "0" * 64}),
+        )
+        for function, route, body in operations:
+            for failure in (ValueError, RuntimeError, OSError):
+                with self.subTest(function=function, failure=failure.__name__), \
+                     patch("api.intake." + function, side_effect=failure(private_detail)), \
+                     self.assertLogs("api.intake", level="ERROR") as diagnostics:
+                    response = self.client.post("/api/datasets" + route, json=body)
+                self.assertEqual(response.status_code, 500, response.text)
+                self.assertNotIn(private_detail, response.text)
+                self.assertIn("Studio server log", response.json()["detail"])
+                self.assertIn(private_detail, "\n".join(diagnostics.output))
+
+    def test_deliberate_intake_rejection_retains_actionable_guidance(self):
+        explanation = "The dataset ID is already registered with different content; choose a new ID."
+        with patch("api.intake.import_records", side_effect=InputValidationError(explanation)):
+            response = self.client.post("/api/datasets/records/import",
+                                        json={"spec": self.specification(), "expected_fingerprint": "0" * 64})
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"], explanation)
 
 
 class IntakeLimitTests(unittest.TestCase):

@@ -239,6 +239,32 @@ class PlanningTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "limit"):
                 planning.save_draft(planning.DraftRequest(title="Second", plan=self.body()))
 
+    def test_draft_symlink_alias_cannot_read_replace_or_delete_another_draft(self):
+        saved = planning.save_draft(planning.DraftRequest(title="Original", plan=self.body()))
+        original = planning.PLANS_ROOT / (saved["id"] + ".json")
+        before = original.read_bytes()
+        alias = planning.PLANS_ROOT / "alias.json"
+        alias.symlink_to(original)
+        for operation in (lambda: planning.get_draft("alias"),
+                          lambda: planning.save_draft(planning.DraftRequest(id="alias", title="Changed", plan=self.body())),
+                          lambda: planning.delete_draft("alias")):
+            with self.assertRaisesRegex(ValueError, "symbolic"):
+                operation()
+        self.assertEqual(original.read_bytes(), before)
+        self.assertTrue(alias.is_symlink())
+
+    def test_draft_write_does_not_follow_predictable_pending_symlink(self):
+        planning.PLANS_ROOT.mkdir()
+        outside = self.root / "untouched.json"
+        outside.write_text("preserve")
+        previous_temporary = planning.PLANS_ROOT / "reviewed.pending"
+        previous_temporary.symlink_to(outside)
+        saved = planning.save_draft(planning.DraftRequest(id="reviewed", title="Reviewed", plan=self.body()))
+        self.assertEqual(planning.get_draft("reviewed"), saved)
+        self.assertEqual(outside.read_text(), "preserve")
+        self.assertTrue(previous_temporary.is_symlink())
+        self.assertEqual(list(planning.PLANS_ROOT.glob(".draft-*.pending")), [])
+
     def test_custom_scenario_registers_only_reviewed_binding_and_exploration_policy(self):
         created = planning.create_scenario(
             planning.ScenarioFromPlan(id="custom-similarity", title="Explore similar records",

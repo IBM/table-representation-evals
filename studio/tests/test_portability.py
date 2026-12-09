@@ -11,8 +11,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from fastapi.testclient import TestClient
+
 from api import data, retrieval
 from api.engine import Engine
+from api.main import create_app
 from api.models import RunRequest
 from api.portability import export_run_bundle, inspect_bundle, reproduce_bundle, validate_bundle
 from api import portability
@@ -188,6 +191,57 @@ class PortabilityTests(unittest.TestCase):
             report = inspect_bundle(bundle)
         self.assertFalse(report["can_reproduce"])
         self.assertFalse(next(item for item in report["prerequisites"] if item["id"] == "studio_source_runtime")["ready"])
+
+    def test_prerequisite_failures_keep_private_details_in_server_logs(self):
+        original, bundle = self.bundle()
+        local_data_bundle = export_run_bundle(original, include_data=False)
+        private_detail = "Cannot read /private/portable/checkpoint: private-test-token"
+        failures = (("api.engine.code_identity", "source_verification", bundle),
+                    ("api.portability.registry.get_task", "task_dataset_binding", bundle),
+                    ("api.portability.retrieval.recipe_metadata", "recipe:tfidf", bundle),
+                    ("api.portability.data.load_scenario", "data_annotations", local_data_bundle))
+        for target, check_id, value in failures:
+            with self.subTest(check=check_id), patch(target, side_effect=ValueError(private_detail)), \
+                 self.assertLogs("api.portability", level="WARNING") as diagnostics:
+                report = inspect_bundle(value)
+            self.assertFalse(report["can_reproduce"])
+            check = next(item for item in report["prerequisites"] if item["id"] == check_id)
+            self.assertFalse(check["ready"])
+            self.assertIn("Studio server log", check["detail"])
+            self.assertNotIn(private_detail, json.dumps(report))
+            self.assertIn(private_detail, "\n".join(diagnostics.output))
+
+    def test_http_boundary_preserves_known_rejections_and_hides_unexpected_failures(self):
+        _, bundle = self.bundle()
+        private_detail = "Cannot open /private/portable/runtime: private-test-token"
+        with TestClient(create_app(self.engine)) as client:
+            tampered = copy.deepcopy(bundle)
+            tampered["bundle_id"] = "0" * 64
+            rejected = client.post("/api/experiments/inspect", json=tampered)
+            self.assertEqual(rejected.status_code, 422)
+            self.assertIn("integrity hash", rejected.json()["detail"])
+            for operation in ("inspect", "reproduce"):
+                for failure in (ValueError, RuntimeError, OSError):
+                    with self.subTest(operation=operation, failure=failure.__name__), \
+                         patch("api.main." + operation + "_bundle", side_effect=failure(private_detail)), \
+                         self.assertLogs("api.main", level="ERROR") as diagnostics:
+                        response = client.post("/api/experiments/" + operation, json=bundle)
+                    self.assertEqual(response.status_code, 500, response.text)
+                    self.assertIn("Studio server log", response.json()["detail"])
+                    self.assertNotIn(private_detail, response.text)
+                    self.assertIn(private_detail, "\n".join(diagnostics.output))
+
+    def test_worker_error_text_is_logged_but_not_rethrown_to_callers(self):
+        _, bundle = self.bundle()
+        private_detail = "Worker failed at /private/portable/model: private-test-token"
+        output = self.root / "failed-worker"
+        with patch("api.portability.subprocess.Popen") as process, \
+             self.assertLogs("api.portability", level="ERROR") as diagnostics:
+            process.return_value.wait.side_effect = lambda **kwargs: (output / "reproduction.json").write_text(json.dumps({"error": private_detail}))
+            with self.assertRaisesRegex(RuntimeError, "Check the Studio server log") as failure:
+                reproduce_bundle(bundle, artifact_root=output)
+        self.assertNotIn(private_detail, str(failure.exception))
+        self.assertIn(private_detail, "\n".join(diagnostics.output))
 
     def test_shutdown_stops_registered_subprocess_and_blocks_new_reproductions(self):
         _, bundle = self.bundle()

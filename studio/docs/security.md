@@ -6,6 +6,8 @@ Pinned sources, hashes, and provenance checks detect identity changes. They are 
 
 Data and model availability responses and runtime identity conflicts direct you to the Studio server log for diagnostics. The log retains the underlying exception, which can include local paths or other private details; review it before sharing.
 
+CSV intake keeps located validation diagnostics and deliberate rejection guidance in the response. Unexpected intake failures return a stable error and retain details in the server log. Portable inspection reports which source, dataset, recipe, or data prerequisite could not be verified without returning caught exception text; unexpected inspection and reproduction failures follow the same logging boundary. A failed import response can follow a successful local save, so inspect the current catalog and preview again before retrying.
+
 ## Report a vulnerability privately
 
 Follow the enclosing project's [IBM security policy](https://github.com/IBM/.github/blob/main/SECURITY.md). It describes private reporting through GitHub and the IBM Product Security Incident Response Team (PSIRT). Do not report vulnerabilities through public issues.

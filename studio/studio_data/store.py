@@ -5,8 +5,10 @@ import copy
 import json
 import os
 from pathlib import Path
+import tempfile
 
 from .registry import ScenarioIdentifiers, dataset_id, get_dataset
+from .paths import child_path, confined_path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_ROOT = Path(os.environ.get("TEMBED_DATA_ROOT", ROOT / "artifacts" / "data")).resolve()
@@ -30,10 +32,32 @@ def canonical_hash(value) -> str:
 
 
 def write_json(path: Path, value) -> None:
+    if path.is_symlink():
+        raise ValueError("JSON output cannot replace a symbolic link.")
     path.parent.mkdir(parents=True, exist_ok=True)
-    pending = path.with_suffix(path.suffix + ".tmp")
-    pending.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n")
-    pending.replace(path)
+    content = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+    descriptor, temporary = tempfile.mkstemp(prefix=".json-", suffix=".tmp", dir=path.parent)
+    pending = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            stream.write(content)
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def prepared_folder(identifier: str) -> Path:
+    """Resolve package metadata under the configured prepared-data root."""
+    return child_path(child_path(DATA_ROOT, "prepared"), identifier)
+
+
+def _specification_path(relative: str) -> Path:
+    if not isinstance(relative, str) or not relative.startswith("scenarios/"):
+        raise DataUnavailable("Dataset specifications must stay inside the scenarios directory.")
+    try:
+        return child_path(ROOT / "scenarios", relative[len("scenarios/"):])
+    except ValueError as exc:
+        raise DataUnavailable("Dataset specification has an unsafe storage path.") from exc
 
 
 def scenario_specification(scenario_id: str) -> dict:
@@ -41,9 +65,7 @@ def scenario_specification(scenario_id: str) -> dict:
     descriptor = get_dataset(scenario_id)
     if descriptor["specification"] is not None:
         return copy.deepcopy(descriptor["specification"])
-    path = (ROOT / descriptor["specification_path"]).resolve()
-    if not path.is_relative_to((ROOT / "scenarios").resolve()):
-        raise DataUnavailable("Dataset specification escapes the scenarios directory.")
+    path = _specification_path(descriptor["specification_path"])
     try:
         specification = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
@@ -97,13 +119,13 @@ def preparation_identity(scenario_id: str) -> dict:
 def preparation_identity_for(descriptor: dict, sources: list[dict]) -> dict:
     """Compute an identity before a newly validated package is published."""
     if descriptor["specification_path"]:
-        specification_path = ROOT / descriptor["specification_path"]
+        specification_path = _specification_path(descriptor["specification_path"])
         specification_hash = sha256(specification_path)
         specification = json.loads(specification_path.read_text())
     else:
         specification = descriptor["specification"]
         specification_hash = canonical_hash(specification)
-    code_files = ["acquisition.py", "prepare.py", "store.py"]
+    code_files = ["acquisition.py", "prepare.py", "store.py", "paths.py", "errors.py"]
     format_id = specification.get("preparation", {}).get("format")
     if descriptor["preparation_handler"] == "imported" or format_id == "record_csv_v1":
         code_files.extend(["record_import.py", "contracts.py"])
@@ -127,8 +149,8 @@ def preparation_identity_for(descriptor: dict, sources: list[dict]) -> dict:
 def prepared_manifest(scenario_id: str) -> dict:
     """Read generated state; source-controlled manifests describe scenarios only."""
     scenario_id = dataset_id(scenario_id)
-    path = DATA_ROOT / "prepared" / scenario_id / "manifest.json"
     try:
+        path = child_path(prepared_folder(scenario_id), "manifest.json")
         manifest = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         raise DataUnavailable(f"{scenario_id} preparation manifest is missing or unreadable. Run python scripts/prepare_data.py.") from exc
@@ -149,13 +171,14 @@ def verified_artifact(scenario_id: str, kind: str) -> Path:
     scenario_id = dataset_id(scenario_id)
     manifest = prepared_manifest(scenario_id)
     reference = manifest.get("artifacts", {}).get(kind, {})
-    folder = (DATA_ROOT / "prepared" / scenario_id).resolve()
+    folder = prepared_folder(scenario_id)
     relative = reference.get("path")
     if not isinstance(relative, str) or Path(relative).is_absolute():
         raise DataUnavailable(f"{scenario_id} {kind} artifact is not declared in its preparation manifest.")
-    path = (folder / relative).resolve()
-    if not path.is_relative_to(folder):
-        raise DataUnavailable("Prepared artifact path escapes its scenario directory.")
+    try:
+        path = child_path(folder, relative)
+    except ValueError as exc:
+        raise DataUnavailable("Prepared artifact has an unsafe storage path.") from exc
     expected = reference.get("sha256")
     if not path.is_file() or not expected or sha256(path) != expected:
         raise DataUnavailable(f"{scenario_id} {kind} artifact does not match its manifest; prepare and verify it again.")
@@ -166,8 +189,12 @@ def record_model_evidence(scenario_id: str, path: Path, recipe_ids: list[str]) -
     """Update generated preparation state after fitting or evidence verification."""
     scenario_id = dataset_id(scenario_id)
     manifest = prepared_manifest(scenario_id)
-    folder = (DATA_ROOT / "prepared" / scenario_id).resolve()
-    relative = str(path.resolve().relative_to(folder))
+    folder = prepared_folder(scenario_id)
+    path = confined_path(DATA_ROOT, path)
+    try:
+        relative = path.relative_to(folder).as_posix()
+    except ValueError as exc:
+        raise DataUnavailable("Model evidence escapes its prepared package.") from exc
     manifest.update(status="measured", measured_recipes=list(recipe_ids), evidence_bundle=relative)
     manifest["artifacts"]["models"] = {"path": relative, "sha256": sha256(path)}
     write_json(folder / "manifest.json", manifest)
@@ -196,7 +223,7 @@ def load_evaluation(scenario_id: str) -> dict:
         from .prediction import model_manifest
         fitted = model_manifest(canonical_id)
         if fitted.get("recipes"):
-            if fitted.get("evaluation_labels_sha256") != sha256(DATA_ROOT / "prepared" / canonical_id / "evaluation.json"):
+            if fitted.get("evaluation_labels_sha256") != sha256(child_path(prepared_folder(canonical_id), "evaluation.json")):
                 raise DataUnavailable("Prediction evaluation labels differ from the measured fitted artifacts.")
             if fitted["split_identity"] != evaluation["split"]["identity"]:
                 raise DataUnavailable("Prediction development evidence belongs to a different data split.")

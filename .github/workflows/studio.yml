@@ -59,6 +59,8 @@ jobs:
           node-version-file: studio/.node-version
           cache: npm
           cache-dependency-path: studio/ui/package-lock.json
+      - name: Install the XGBoost OpenMP runtime
+        run: brew install libomp
       - name: Install locked Studio Python runtime
         run: |
           uv venv --python "$(cat .python-version)" .venv

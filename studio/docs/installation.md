@@ -2,6 +2,14 @@
 
 Start with the [requirements](requirements.md). Install [Git](https://git-scm.com/downloads), [Python 3.12](https://www.python.org/downloads/), [uv](https://docs.astral.sh/uv/getting-started/installation/), and [Node/npm](https://nodejs.org/en/download). Use the tested versions for the closest reproduction.
 
+On macOS, XGBoost also needs the OpenMP system library. Install it with [Homebrew](https://brew.sh/) before running the source checks or fitting predictors:
+
+```sh
+brew install libomp
+```
+
+This system dependency is separate from the locked Python environments. The macOS CI job installs it explicitly.
+
 Studio is an optional extension in the TEmBed source tree. Use a **Git checkout** with the `studio/` directory; Git metadata is required for source provenance. A host-generated source ZIP is not a supported installation. From a new clone:
 
 ```sh

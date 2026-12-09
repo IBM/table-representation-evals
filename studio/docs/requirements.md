@@ -8,6 +8,7 @@ The reference deployment is an Apple Silicon Mac using CPU workers. The full dem
 | Python 3.12 | API, acquisition, evaluation, and workers |
 | uv | Install isolated, hash-locked Python environments |
 | Node/npm | Install and build the React/TypeScript UI |
+| macOS OpenMP runtime (`brew install libomp`) | Load XGBoost for source checks and prediction fitting |
 | Modern browser | Run the UI and standalone visual primer lab |
 | Network during setup/preparation | Fetch packages, data, and checkpoints |
 

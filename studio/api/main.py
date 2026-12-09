@@ -30,10 +30,26 @@ from api.experiments import BatchRequest, ExperimentManager, preview as preview_
 from api.portability import PortableBundle, export_run_bundle, inspect_bundle, reproduce_bundle, allow_reproductions, stop_reproductions
 from integration.tembed.bridge import BenchmarkExportRequest, BenchmarkImportRequest, benchmark_catalog, export_benchmark, import_benchmark
 from studio_data import registry as task_registry
+from studio_data.errors import InputValidationError
 
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGGER = logging.getLogger(__name__)
+PORTABLE_FAILURE_DETAIL = (
+    "The portable experiment could not be inspected or reproduced. "
+    "Check the Studio server log, restore the required local environment, and inspect the bundle again."
+)
+
+
+def portable_operation(function, *args, **kwargs):
+    """Preserve deliberate rejections and keep incidental failures in local logs."""
+    try:
+        return function(*args, **kwargs)
+    except InputValidationError:
+        raise
+    except Exception as exc:
+        LOGGER.exception("Portable experiment operation failed")
+        raise HTTPException(status_code=500, detail=PORTABLE_FAILURE_DETAIL) from exc
 
 
 def unavailable_detail(exc: data.DataUnavailable) -> str:
@@ -108,6 +124,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     @application.exception_handler(ValueError)
     async def value_error_handler(request, exc):
         return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @application.exception_handler(InputValidationError)
+    async def input_validation_handler(request, exc):
+        return JSONResponse(status_code=422, content={"detail": exc.public_detail})
 
     def current(request: Request) -> Engine:
         return request.app.state.engine
@@ -243,7 +263,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
 
     @application.post("/api/experiments/inspect")
     def inspect_experiment(body: PortableBundle):
-        return inspect_bundle(body)
+        return portable_operation(inspect_bundle, body)
 
     @application.post("/api/experiments/reproduce")
     async def reproduce_experiment(request: Request, body: PortableBundle):
@@ -251,7 +271,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         if not slot.acquire(blocking=False):
             raise HTTPException(429, "Another portable reproduction is running. Wait for it to finish.")
         try:
-            return await run_in_threadpool(reproduce_bundle, body, artifact_root=current(request).artifact_root / "reproductions" / uuid.uuid4().hex)
+            return await run_in_threadpool(portable_operation, reproduce_bundle, body,
+                                          artifact_root=current(request).artifact_root / "reproductions" / uuid.uuid4().hex)
         except CancelledError:
             await run_in_threadpool(stop_reproductions, closing=False)
             raise
