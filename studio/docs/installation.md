@@ -11,7 +11,7 @@ cd table-representation-evals
 
 All launcher commands below run from that repository root. The equivalent `python3 scripts/studio.py ...` commands work after `cd studio`. You do not need to run `setup_benchmark.sh` or install all benchmark approaches to use Studio. The benchmark’s existing conda workflow remains independent.
 
-## Standard installation: all three scenarios
+## Standard installation and prepared examples
 
 ```sh
 python3 studio/scripts/studio.py setup
@@ -21,7 +21,9 @@ python3 studio/scripts/studio.py run
 
 Open <http://127.0.0.1:8000/>. The launcher serves the production UI and API on localhost. Stop with Ctrl-C.
 
-`setup` verifies the enclosing benchmark source, creates `studio/.venv`, installs `studio/requirements.lock` with hash checking, and runs `npm ci` and the UI build. It does not initialize benchmark submodules or modify benchmark source. `prepare` acquires pinned data, MiniLM/E5/Granite, and TabDPT, then fits three prediction pipelines. Exact and TF-IDF controls need no checkpoints. TARTE is explicitly unavailable in this configuration.
+`setup` verifies the enclosing benchmark source, creates `studio/.venv`, installs `studio/requirements.lock` with hash checking, and runs `npm ci` and the UI build. It does not initialize benchmark submodules or modify benchmark source. `prepare` acquires the five curated data packages, MiniLM/E5/Granite and TabDPT, then fits the three original diamonds prediction pipelines. Exact and TF-IDF controls need no checkpoints. TARTE is explicitly unavailable in this configuration. Airfoil data can be browsed but needs its own [fitting step](regression-data.md) before prediction.
+
+To prepare only selected data without acquiring unrelated models, use `python3 studio/scripts/studio.py prepare --dataset dblp-acm`; repeat `--dataset` for multiple packages. Imported and generated data are published through their own validated workflows, not re-created by default preparation. The use-case catalog distinguishes data, task and model readiness.
 
 After the first tour, compute calibration and held-out reports:
 
@@ -46,6 +48,8 @@ This adds `studio/.venv-structural`, TARTE’s checkpoint, and its **7.24 GB** F
 
 ## Offline demonstration
 
+For optional constructed record examples, run `python3 studio/scripts/studio.py setup --generation`. This adds the small isolated `.venv-generation` environment; it does not install a generator into the model environment. See [controlled examples](generated-examples.md) for its bounds, labels and local-only execution.
+
 Complete setup, preparation, fitting, and required evaluation online. Then verify existing assets without refitting:
 
 ```sh
@@ -58,7 +62,7 @@ Add `--structural` to the first two commands when TARTE is included. Offline pre
 
 ## Local files and source verification
 
-Source Git contains authored scenario specifications, acquisition/model locks, primers, code, tests, and documentation. Within `studio/`, generated data and results live in ignored `artifacts/`; environments live in `.venv` and `.venv-structural`; frontend packages/builds live under `ui/node_modules` and `ui/dist`. Preparation writes runtime manifests to `artifacts/data/prepared/<scenario>/manifest.json`. It does not rewrite `scenarios/*/manifest.json`.
+Source Git contains authored scenario specifications, acquisition/model locks, primers, code, tests, and documentation. Within `studio/`, generated data, local registry entries, plan drafts and results live in ignored `artifacts/`; environments live in `.venv`, `.venv-structural` and optional `.venv-generation`; frontend packages/builds live under `ui/node_modules` and `ui/dist`. Preparation writes runtime manifests to `artifacts/data/prepared/<dataset>/manifest.json`. It does not rewrite `scenarios/*/manifest.json`.
 
 The source resolver reads `studio/benchmark-source.json` and verifies the enclosing TEmBed checkout. It records the actual repository revision plus a content hash and dirty state scoped to benchmark source. A changed relevant source file must be reviewed and committed before release execution, or used explicitly in development mode:
 
@@ -70,4 +74,4 @@ python3 studio/scripts/studio.py run --development
 
 The model resolver can also find pinned models in an existing Hugging Face cache. Those files do not become part of the checkout. Verify availability on the machine used for the demo. See [attribution](../THIRD_PARTY_NOTICES.md) for separate data/model terms.
 
-The launcher does not read `.env`. Advanced interpreter overrides are `TEMBED_PYTHON` and `TEMBED_STRUCTURAL_PYTHON`; use equivalent isolated environments with the same locks. The supported instructions keep the default artifact layout. See [troubleshooting](troubleshooting.md) and [Contributing](../CONTRIBUTING.md) for recovery and dependency changes.
+The launcher does not read `.env`. Advanced interpreter overrides are `TEMBED_PYTHON`, `TEMBED_STRUCTURAL_PYTHON` and `TEMBED_GENERATION_PYTHON`; use equivalent isolated environments with the same locks. The supported instructions keep the default artifact layout. See [troubleshooting](troubleshooting.md) and [Contributing](../CONTRIBUTING.md) for recovery and dependency changes.

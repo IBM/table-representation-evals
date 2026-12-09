@@ -6,7 +6,11 @@ Acquisition URLs, versions, checksums, and source terms are recorded in [sources
 | --- | --- |
 | Discovery and relationships | BIRD airline, book publishing, and shipping databases; 19 tables and 390 bounded sample rows. A pinned mirror supplies individual databases from the original distribution. |
 | Product identity | DeepMatcher's Amazon–Google structured dataset, with 4,589 records and original train/validation/test pair labels. The default query has 4,588 nonself candidates. Unannotated pairs stay unknown. |
+| Bibliographic identity | DeepMatcher's DBLP–ACM experimental archive, with 2,616 left and 2,294 right records and 12,363 supplied pair judgments. Original pair splits remain intact; known records/groups can overlap splits. Cross-source candidates are the scenario default. |
 | Prediction | OpenML diamonds dataset 46923 version 9, task 363631 repeat 0/fold 0; 2,048 fitting, 256 development, and 512 held-out rows. Targets and record IDs are excluded from model features. |
+| Numeric prediction generalization | UCI Airfoil Self-Noise: 1,503 rows, five numeric inputs, target scaled sound pressure in dB. A seeded Studio split holds out groups defined by angle, chord, velocity, and displacement thickness: 887 training, 303 development, and 313 test rows. This is not an upstream OpenML/TabArena split. |
+
+Imported record and numeric CSV packages retain source bytes, explicit mappings, label/split rules, and content hashes in local immutable packages. Registration does not establish quality or fitted model readiness. Numeric fitting uses a dataset-specific contract covering target, units, ordered features, stable row IDs, split, preparation, implementation, and model identity; see [regression data](regression-data.md).
 
 The original BIRD train archive nests these databases in a much larger download. The byte-pinned mirror is an acquisition route, not a replacement dataset. Source coordinates and typed values remain inspectable.
 

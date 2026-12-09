@@ -25,8 +25,11 @@ No GPU, paid API, API key, or cloud account is required. Linux, Windows, Intel M
 
 - `requirements.in` and `requirements.lock`: direct dependencies and full hashed main-runtime resolution.
 - `requirements-structural.in` and `requirements-structural.lock`: isolated TARTE runtime, including its NumPy 1.x boundary.
+- `requirements-generation.in` and `requirements-generation.lock`: optional isolated Mimesis runtime for bounded controlled examples; no neural checkpoint or remote provider is needed.
 - `ui/package-lock.json`: frontend resolution; install with `npm ci`.
 - `benchmark-source.json`: enclosing source boundary and adapter version; actual Git revision and scoped source hashes are recorded per run.
 - `manifests/*.json` and `studio_data/sources.lock.json`: model/data revisions, hashes, and terms references.
 
 These paths are relative to `studio/`. The benchmark’s root conda setup and dependencies remain independent; Studio is not installed by the benchmark workflow. Do not combine the Python environments or add global site packages. Package installation needs network access unless packages are cached. Offline operation begins **after** preparation and verification.
+
+The catalog and plan builder can record an incomplete use case before its data or models are ready. Record CSV intake and controlled generation publish local datasets without training a new model. Numeric imports require dataset-specific fitting before prediction; Airfoil and imported packages cannot reuse the diamonds fitted models. See [numeric datasets](regression-data.md) and [controlled examples](generated-examples.md).

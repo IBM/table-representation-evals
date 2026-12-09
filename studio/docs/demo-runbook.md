@@ -1,6 +1,6 @@
 # Demo runbook
 
-This five-minute tour explores the three scenarios in a prepared local Studio installation. For a first installation, follow [installation](installation.md); for an untimed introduction, see [Getting Started](getting-started.md).
+Start with an application question and follow one dataset through a reviewed plan, comparison, explanation, and reusable evidence. The task-family overview below provides a second route for broader exploration. For a first installation, follow [installation](installation.md); for an untimed introduction, see [Getting Started](getting-started.md).
 
 ## Start the local application
 
@@ -16,7 +16,25 @@ Open <http://127.0.0.1:8000/>. Add `--structural` to the first two commands if T
 
 Run one example in each desired scenario to load its workers and indexes. TARTE also loads a large FastText file. Keep cold-start and warm timings distinct when comparing performance. Inspect `/api/health` and `/api/capabilities` for unavailable data or models. Run `python3 studio/scripts/studio.py evaluate` beforehand if the tour includes measured-budget selection; add `--structural` for the optional structural study.
 
-## Five-minute tour
+## Five-minute application journey
+
+Use a prepared record example or compatible CSV sources whose provenance and judgments you can explain. Prepare the files and warm the intended methods before presenting; these holds are presentation time, not inference measurements. If importing, keep the imported package selected for the comparison and subsequent case inspection.
+
+| Time | Interaction | Practical payoff |
+| --- | --- | --- |
+| 0:00–0:30 | Open an actual saved ranking with its source record and judgments | Ask whether the application needs the same entity or related content. A source-judged non-match can be a useful neighbor for a different task. |
+| 0:30–1:00 | Start from **Find corresponding records** and describe the intended outcome | Review identity, similarity, and substitution before choosing a model. |
+| 1:00–1:45 | Map compatible CSV identifiers/features and review labels/splits, or bind a prepared example | See annotation coverage and protocol limits before interpreting quality. Unjudged pairs remain unknown. |
+| 1:45–2:20 | Inspect the no-relevant-labels branch, then review the intended task and save a named scenario | Missing evidence permits exploration; supported judgments permit evaluation. The scenario reuses the shared task implementation. |
+| 2:20–3:25 | Preview a small shared-case comparison and run two available methods | Inspect every cell status, the scored denominator, paired differences, and measured costs. State the observed outcome, including a tie. |
+| 3:25–4:00 | Open one case through the report and inspect its records and model input | Explain a real disagreement or limitation hidden by an aggregate. Do not invent a failure or treat unknown labels as negatives. |
+| 4:00–5:00 | Export a report or supported portable run and inspect reproduction; show the TEmBed handoff where supported | Keep the evidence usable beyond this session. Explicitly include data when appropriate and distinguish a reproduced result from a configuration for a future benchmark run. |
+
+The public DBLP–ACM mapping supports the upstream handoff. An arbitrary imported package does not acquire that mapping automatically. If switching to the public mapping, explain the change and the full upstream protocol; do not present its configuration as equivalent to the imported Studio run. See [benchmark transfer](benchmark-bridge.md).
+
+A small comparison can justify the next experiment or show no observed benefit from changing a method. It does not establish a universal winner. For a constructed-data follow-up, use [controlled examples](generated-examples.md) to change one declared assumption while keeping real-data and synthetic evidence separate.
+
+## Task-family overview
 
 | Time | Interaction | What to notice |
 | --- | --- | --- |

@@ -29,8 +29,12 @@ def main():
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(args.base_url, wait_until="networkidle")
         expect(page.get_by_text("Local workspace", exact=True)).to_be_visible(timeout=30000)
+        expect(page.get_by_role("heading", name="Choose a starting point", exact=True)).to_be_visible(timeout=30000)
+        expect(page.locator(".use-case-card")).to_have_count(6)
+        page.get_by_role("button", name="Build a benchmark", exact=False).click()
+        page.locator('[data-scenario="grounded-analytics"]').click()
         expect(page.locator(".run-button")).to_be_enabled(timeout=30000)
-        checks.append("API discovery and source preview loaded")
+        checks.append("Use-case catalog and direct benchmark entrance load the shared workspace")
 
         def choose_recipes(ids):
             expect(page.locator(".run-button")).to_be_enabled(timeout=30000)
@@ -48,6 +52,8 @@ def main():
             assert response.ok, response.text()
             run = response.json()
             assert run["status"] == "completed", run.get("errors")
+            assert not run.get("errors"), run["errors"]
+            assert run["results"] and all(result.get("status") == "completed" for result in run["results"]), run["results"]
             return run
 
         query = page.get_by_label("What are you looking for?")
@@ -114,12 +120,14 @@ def main():
         page.locator("#workspace").screenshot(path=str(output / "analytics-1440.png"))
         checks.append("Actual structural intervention, exact control, before/after tables, query witness")
 
-        page.get_by_role("tab", name="Similarity & identity", exact=False).click()
-        expect(page.get_by_role("combobox", name="Product listing", exact=True)).to_be_visible(timeout=30000)
+        page.locator('[data-scenario="catalog-matching"]').click()
+        expect(page.get_by_role("combobox", name="Source record", exact=True)).to_be_visible(timeout=30000)
         choose_recipes({"tfidf"})
         catalog = execute()
         assert catalog["scenario_id"] == "catalog-matching"
+        assert catalog["request"]["candidate_scope"] == "all"
         assert catalog["results"][0]["candidate_count"] > 4000
+        assert all(item["id"] != catalog["request"]["record_id"] for item in catalog["results"][0]["ranked_items"])
         annotation_names = {"positive": "Annotated match", "negative": "Annotated nonmatch", "unknown": "Unannotated"}
         returned_annotations = {item.get("annotation", "unknown") for item in catalog["results"][0]["ranked_items"]}
         for annotation in returned_annotations:
@@ -128,7 +136,7 @@ def main():
         page.locator("#workspace").screenshot(path=str(output / "catalog-1440.png"))
         checks.append("Real Amazon–Google candidates, source attributes, and annotation states")
 
-        page.get_by_role("tab", name="Representation & prediction", exact=False).click()
+        page.locator('[data-scenario="prediction-readiness"]').click()
         expect(page.get_by_role("combobox", name="Held-out record", exact=True)).to_be_visible(timeout=30000)
         if not args.skip_prediction:
             expect(page.locator(".run-button")).to_be_enabled(timeout=30000)
@@ -153,7 +161,7 @@ def main():
         else:
             checks.append("Prediction source feature preview checked; fitted-pipeline flows explicitly deferred")
 
-        page.get_by_role("tab", name="Representation & prediction", exact=False).focus()
+        page.locator('[data-scenario="prediction-readiness"]').focus()
         page.keyboard.press("Home")
         expect(page.locator('[data-scenario="grounded-analytics"]')).to_have_attribute("aria-selected", "true")
         assert page.locator(".results-section").get_attribute("data-run-id") == structure["id"]

@@ -8,12 +8,13 @@ from playwright.sync_api import sync_playwright, expect
 
 base = 'http://127.0.0.1:8000'
 output = Path(__file__).resolve().parents[2] / 'artifacts' / 'ui-check'
+output.mkdir(parents=True, exist_ok=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(base, wait_until='networkidle')
+    page.goto(f'{base}/?scenario=grounded-analytics', wait_until='networkidle')
     expect(page.locator('.run-button')).to_be_enabled(timeout=30000)
     page.get_by_role('button', name='Challenge', exact=True).click()
     for box in page.locator('[data-recipe]').all():

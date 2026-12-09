@@ -1,21 +1,26 @@
-# Architecture and ownership
+# Architecture and component boundaries
 
-Studio presents one experiment at three depths: task outcome, optional explanation, and technical evidence. Opening a primer or evidence drawer must preserve the selected scenario, record, transformation, and run. Visitors can enter through any scenario or start with the [primer collection](primers/README.md).
+Studio starts from a [use-case catalog and reviewed plan](planning.md) or a direct benchmark workspace. Both entrances share the same task, dataset, recipe and execution contracts. A custom scenario binds an existing task to a compatible dataset and reviewed defaults; it does not introduce executable code. Within the workspace, users can move from an outcome to optional explanation and technical evidence without losing the selected record, transformation or run.
 
 ```mermaid
 flowchart LR
-  Primer[Primer docs and learning lab] <--> UI[Shared table workspace]
-  UI --> API[Session and operation API]
-  API --> Registry[Capabilities and recipe registry]
-  API --> Engine[Task execution and selection]
+  Planner[Use-case catalog and plan builder] --> UI[Shared task workspace]
+  Direct[Direct benchmark entrance] --> UI
+  Primer[Primer docs and learning lab] <--> UI
+  UI --> API[Validated local API]
+  API --> Registry[Task, dataset, scenario and recipe contracts]
+  Intake[CSV intake and optional controlled generation] --> Registry
+  API --> Suites[Bounded comparisons and paired reports]
+  Suites --> Engine[Task execution and selection]
+  API --> Engine
   Engine --> Adapter[Studio integration adapter]
   Adapter --> Workers[Isolated persistent workers]
   Workers --> Benchmark[Shared TEmBed source]
   Engine --> Store[Versioned data and indexes]
   Engine --> Trace[Evidence and replay records]
-  API --> Variant[Controlled transformations]
-  Variant --> Trace
-  Packages[Three scenario packages] --> Registry
+  API --> Transfer[Benchmark bridge and portable reproduction]
+  Transfer --> Trace
+  Packages[Prepared, imported and constructed packages] --> Registry
   Packages --> Store
 ```
 
@@ -28,10 +33,15 @@ This architecture is implemented locally. React/TypeScript serves the shared wor
 | Object reference | Dataset/version, database/table, representation level, stable row/column/value IDs, source coordinates |
 | Recipe | Code/checkpoint revision, input serialization, level, query mode, normalization, frozen sample IDs, token limits, preprocessing, supported operations, device |
 | Run trace | Actual inputs, candidates, ranked IDs and scores or predictions, transforms and seeds, label provenance, per-phase costs, failures, execution state, content hashes |
-| Scenario package | Introductory/expert paths, task contracts, data and label manifests, deterministic interactions, outcome renderer, validation checks |
+| Task specification | Supported operations and levels, candidate protocol, metrics, transformations and task-family renderer |
+| Dataset package | Version, origin, supported tasks, approved preparation handler and separate serving/evaluation artifacts |
+| Scenario template | Title, guidance, task/dataset bindings and reviewed request defaults |
+| Experiment and report | Fixed cases, variants and protocol identities; every cell status, scored denominators, costs and inspectable runs |
 | Prediction artifact | Immutable train/dev/test IDs, target exclusion, fitted preprocessing, model artifact hash, seed, training recipe, held-out predictions |
 
-The implemented trace schema is version 1.1. Scenario loaders supply columns, source coordinates, target metadata, and examples; shared API validation operates on those contracts. Bounded scenario-specific preparation and prediction fitting live in `studio_data/`, separate from generic execution.
+The implemented trace schema is version 1.2; catalog and experiment contract schemas are version 1.0. The registry dispatches the `analytics`, `record_retrieval` and `regression` task families. Five curated data packages, imported packages and private scenarios use those same renderers. The enrichment use-case entry describes upstream support and does not claim an installed interactive adapter. See [catalog contracts](catalog.md).
+
+Record intake validates two CSV sources, identifier/feature mappings, sparse pair judgments and supplied splits before immutable publication. Numeric intake validates features, targets, units and explicit splits; each dataset then needs its own fitted predictor. Optional constructed generation runs in a bounded isolated Mimesis environment and publishes through the record contract. Data origin, label origin and generation lineage remain visible in the ordinary reports. See [record import](data-import.md), [numeric import](regression-data.md) and [controlled examples](generated-examples.md).
 
 ## Execution boundary
 
@@ -39,7 +49,11 @@ The frontend calls a small Python API. Workers load only compatible model depend
 
 Gold labels are read by evaluation, never by serving-index construction. A prediction target is hidden from inference even if the UI reveals it later for scoring. Cached results require matching input/data/recipe identities. The UI labels computed, cached, and published-reference results separately; primer examples carry a fourth, explicit **synthetic illustration** label.
 
-## Component ownership
+The plan builder withholds quality when the declared goal and available truth do not agree. The comparison runner freezes cases and identities at preview, retains every planned outcome, and reports per-protocol quality, paired exclusions, costs and ranking disagreements. Constructed comparisons pair the same latent cases across one-factor variants; invalidated labels and unmatched queries stay unscored. Cancellation and per-cell deadlines are cooperative while an active worker finishes.
+
+The benchmark bridge exports reviewed mappings as new upstream configurations and inspects supplied aggregate results without executing them. Portable bundles preserve raw JSON, optional included data, prerequisites and expected output signatures. Supported fixed retrieval and structural runs can be recomputed in a fresh process without the original run database; prediction and measured-selection bundles retain restoration prerequisites. No bundle supplies arbitrary executable code or model files. See [comparisons](comparisons.md) and [transfer contracts](benchmark-bridge.md).
+
+## Component boundaries
 
 - Benchmark: encoders, dataset preparation, task definitions, reference metrics and runners, reusable correctness fixes.
 - Studio: teaching, scenario packages, UI/API, worker wrappers, selection policy, interactive traces, deployment, and application checks.

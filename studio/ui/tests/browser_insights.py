@@ -22,7 +22,7 @@ def main():
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(viewport={'width': 1600, 'height': 1000}, device_scale_factor=1)
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(args.base_url, wait_until='networkidle')
+        page.goto(f"{args.base_url}/?scenario=grounded-analytics", wait_until='networkidle')
         expect(page.locator('.run-button')).to_be_enabled(timeout=30000)
 
         def recipes(ids):
@@ -46,7 +46,7 @@ def main():
             page.locator('#workspace-title').click()
             page.evaluate("scrollTo({top: 0, behavior: 'instant'})")
             assert page.locator('.skip-link').evaluate('(el) => el.getBoundingClientRect().bottom <= 0'), 'Focus-only skip link must not cover figure'
-            assert page.locator('.scenario-tab').count() == 3
+            assert page.locator('.scenario-tab').count() >= 5
             page.screenshot(path=str(output / filename), full_page=False)
 
         page.get_by_role('button', name='Challenge', exact=True).click()
@@ -95,7 +95,7 @@ def main():
         page.get_by_label('What are you looking for?').fill(original_query)
         checks.append('Rejected empty request displays API error while preserving previous run')
 
-        page.get_by_role('tab', name='Representation & prediction', exact=False).click()
+        page.locator('[data-scenario="prediction-readiness"]').click()
         expect(page.locator('.run-button')).to_be_enabled(timeout=30000)
         recipes({'raw-xgb', 'minilm-xgb', 'tabdpt'})
         prediction = execute()

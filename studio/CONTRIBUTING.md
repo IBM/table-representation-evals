@@ -9,6 +9,7 @@ Run these commands from `studio/` in the TEmBed checkout:
 ```sh
 python3 scripts/studio.py setup
 python3 scripts/studio.py check
+npm test --prefix ui
 npm run build --prefix ui
 ```
 
@@ -27,9 +28,15 @@ uv --cache-dir artifacts/cache/uv pip compile --python 3.12 requirements.in --ge
 uv --cache-dir artifacts/cache/uv pip compile --python 3.12 requirements-structural.in --generate-hashes --output-file requirements-structural.lock
 ```
 
-Review changed versions/hashes and reinstall in a fresh environment. Frontend changes update both `ui/package.json` and `ui/package-lock.json`; routine installs use `npm ci`. Keep the main and TARTE environments separate.
+Review changed versions/hashes and reinstall in a fresh environment. Frontend dependency changes update both `ui/package.json` and `ui/package-lock.json`; routine installs use `npm ci`. Keep the main, TARTE and optional generation environments separate.
 
 Keep dataset acquisition URLs and checksums in `studio_data/sources.lock.json`; scenario specifications refer to them through `preparation.source_ids`. Avoid copying source descriptors or shared benchmark implementations into the extension.
+
+See [catalog and experiment contracts](docs/catalog.md) to add a scenario using an existing task and dataset, register private metadata, or prepare only selected datasets. New task implementations remain reviewed source changes; catalog metadata cannot select arbitrary executable code.
+
+See [benchmark export and portable experiments](docs/benchmark-bridge.md) for the reviewed upstream mappings, aggregate-result provenance limits, and fresh-process reproduction contract. Add a conformance check against the real upstream configuration builder when extending an export mapping.
+
+See [controlled examples](docs/generated-examples.md) for the optional Mimesis environment, generation contract, complete identity oracle and partitioned candidate protocol. Regenerate `requirements-generation.lock` from its `.in` file with Python 3.12 when changing that optional dependency. Run `python -m unittest tests.test_generation -v` with the optional environment installed to include actual deterministic generation and fresh-process portable reproduction checks; lifecycle/bounds checks also run without it.
 
 Shared benchmark changes and Studio adaptations belong in the same PR. Update serializers, metrics, model adapters, or source contracts with focused conformance checks and run the affected benchmark checks. `benchmark-source.json` describes the source boundary; do not write the current commit into a self-referential source pin. For deliberate sibling-checkout experiments:
 

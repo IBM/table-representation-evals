@@ -24,10 +24,10 @@ def main():
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(viewport={'width': 1600, 'height': 1000}, device_scale_factor=1)
         page.on('pageerror', lambda error: errors.append(str(error)))
-        page.goto(args.base_url, wait_until='networkidle')
+        page.goto(f"{args.base_url}/?scenario=grounded-analytics", wait_until='networkidle')
         expect(page.locator('.run-button')).to_be_enabled(timeout=30000)
         expect(page.locator('.observation-prompt')).to_be_visible()
-        assert page.locator('.scenario-tab').count() == 3
+        assert page.locator('.scenario-tab').count() >= 5
         page.screenshot(path=str(output / 'polished-overview-1600.png'))
         captures.append('polished-overview-1600.png')
 
@@ -118,7 +118,7 @@ def main():
                 captures.append('polished-structure-matrix.png')
         checks.append('Real saved structural and prediction traces at 1600,1280,390 pixels; all three scenarios remain visible')
 
-        page.get_by_role('tab', name='Similarity & identity', exact=False).click()
+        page.locator('[data-scenario="catalog-matching"]').click()
         expect(page.locator('.run-button')).to_be_enabled(timeout=30000)
         for checkbox in page.locator('[data-recipe]').all():
             if checkbox.is_enabled():

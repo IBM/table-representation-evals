@@ -2,7 +2,7 @@
 
 **Does the representation preserve what your data task needs?**
 
-An optional interactive extension of [TEmBed](../README.md), providing a local research workbench for finding data, matching products, and predicting values. Three scenarios share a guided UI, optional primers, actual model-input inspection, controlled transformations, measured recipe selection, and replayable evidence. Runs use authentic data and pinned public checkpoints. The synthetic learning lab is clearly separate from research measurements.
+An optional interactive extension of [TEmBed](../README.md), providing a local research workbench for finding data, reconciling records, and predicting numeric values. Start with a use case, review the proposed task and evidence, then explore a case or compare a bounded suite. A shared registry supports prepared examples, imported datasets, and reusable scenarios. Runs retain actual model inputs, source identities, and replayable evidence. The synthetic learning lab is clearly separate from research measurements.
 
 ![TEmBed Studio: three task entry points and a real experiment comparing original and changed table records](docs/images/workspace.png)
 
@@ -20,7 +20,7 @@ python3 studio/scripts/studio.py prepare
 python3 studio/scripts/studio.py run
 ```
 
-Open **http://127.0.0.1:8000/**. Stop with Ctrl-C. Setup verifies the enclosing benchmark source, installs Studio’s locked dependencies, and builds the UI. Preparation downloads data/checkpoints and fits prediction pipelines; it requires network access. The standard installation runs all three scenarios. First model use can be slower while its worker loads; subsequent requests reuse that worker.
+Open **http://127.0.0.1:8000/**. Stop with Ctrl-C. Setup verifies the enclosing benchmark source, installs Studio’s locked dependencies, and builds the UI. Preparation downloads data/checkpoints and fits the original prediction pipelines; it requires network access. Data packages can also be prepared individually with `prepare --dataset <id>`. Airfoil and imported numeric datasets require their own [dataset-specific fitting](docs/regression-data.md). First model use can be slower while its worker loads; subsequent requests reuse that worker.
 
 For the optional TARTE structural comparison, add `--structural` to both `setup` and `prepare`. TARTE requires an additional **7.24 GB FastText file** and an isolated environment. The full configuration was verified on a 64 GB Mac; allow at least 20 GB free disk space. Other hardware needs its own validation and latency calibration.
 
@@ -37,24 +37,34 @@ The first check downloads no models or data. Tests requiring unprepared real art
 
 Large data, checkpoints, indexes, fitted predictors, and run history stay in ignored `studio/artifacts/`. Source Git includes acquisition manifests/checksums, authored scenario definitions, primers, code, tests, and runtime documentation. Within `studio/`, acquisition identities live in `studio_data/sources.lock.json` and `manifests/*.json`; `scenarios/*/manifest.json` holds authored specifications. Preparation writes checksummed runtime manifests to `artifacts/data/prepared/<scenario>/manifest.json` without changing those specifications. The exact TabArena fold was recovered after the original endpoint failed; see [data provenance](docs/data-provenance.md).
 
-## Explore the three stories
+## Start with your task
+
+The use-case catalog and [five-step planner](docs/planning.md) distinguish identity, similarity, structural preservation, and numeric prediction. A saved plan records assumptions, labels, constraints, and the proposed task. Missing judgments lead to exploration with quality claims withheld. The direct benchmark entrance opens the same execution workspace.
+
+- [Import two record sources](docs/data-import.md), map identifiers and fields, and review optional judgments/splits before publication.
+- [Compare a bounded suite](docs/comparisons.md) across recipes and variants, retaining every planned outcome and its denominator.
+- [Continue in TEmBed or reproduce an export](docs/benchmark-bridge.md) using supported upstream configurations and portable run bundles.
+- [Prepare numeric regression data](docs/regression-data.md) with explicit targets, units, features, and split rules.
+- [Create a controlled example](docs/generated-examples.md) and compare one-factor changes with declared synthetic truth and visible exclusions.
+
+## Explore the task families
 
 | Scenario | Introductory interaction | Expert investigation |
 | --- | --- | --- |
 | Find the right data | Search real BIRD data; see why moving values changes relationships | Inspect table→column→value stages, input truncation, candidate scope, exact relation checks, TARTE and semantic comparisons, and a read-only count witness |
-| Match the same product | Compare two real catalog listings and their attributes | Inspect original match/nonmatch/unknown annotations, self-exclusion, source restrictions, rankings, and lexical/semantic controls |
-| Predict a value | Compare predictions with a held-out diamond's observed price | Inspect train/development/test isolation, raw-XGBoost versus MiniLM-XGBoost versus native TabDPT, aggregate error, and edited-input predictions with unknown truth |
+| Find corresponding records | Compare product or bibliographic records, or import two CSV sources | Inspect match/nonmatch/unknown judgments, source restrictions, shared-case comparisons, and lexical/semantic controls |
+| Predict a value | Predict held-out diamond prices or Airfoil sound pressure | Inspect train/development/test isolation, dataset-specific pipelines and units, aggregate error, and edited-input predictions with unknown truth |
 
 **Guide me**, **Explain this**, and **Inspect evidence** refer to the same experiment. The [primer lab](docs/primers/lab.html) teaches representations, relationships, identity, and prediction offline; opening it preserves the live experiment. [Scenario briefs](scenarios/README.md) contain introductory and expert paths.
 
 ## Documentation and validation
 
-- [Getting Started](docs/getting-started.md): an accessible tour of all three scenarios.
+- [Getting Started](docs/getting-started.md): use-case planning, prepared examples, imports, and shared task families.
 - [Demo runbook](docs/demo-runbook.md): launch, five-minute tour, free exploration, replay, and recovery.
 - [Validation](docs/validation.md): verified behavior, measured scope, and limitations.
 - [Architecture](docs/architecture.md), [data provenance](docs/data-provenance.md), and [research background](docs/research-provenance.md).
 
-The measured corpus contains 19 BIRD tables across three domains, 4,589 Amazon–Google product records, and a diamonds slice with 2,048 training, 256 development, and 512 test rows. These are Studio experiments, not full benchmark reruns. Similarity is not identity probability; exact equality and a model's structural triplet margin answer different questions; native TabDPT predictions are not embedding-quality measurements. No user-study results are claimed.
+Prepared examples include 19 BIRD tables across three domains, 4,589 Amazon–Google product records, 4,910 DBLP–ACM bibliographic records, the original diamonds slice, and 1,503 Airfoil measurements. These are declared Studio protocols, not full benchmark reruns. Similarity is not identity probability; sparse judgments do not make unknown pairs negative; exact equality and a structural triplet margin answer different questions. Native TabDPT predictions are not embedding-quality measurements. Model availability and fitted artifacts are specific to each dataset. No human usability or adoption result is claimed.
 
 ## Benchmark integration
 
