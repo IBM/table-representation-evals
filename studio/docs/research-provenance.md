@@ -1,6 +1,6 @@
 # Research background
 
-TEmBed Studio explores which information a tabular representation preserves for discovery, matching, and prediction. It builds on *Towards Universal Tabular Embeddings: A Benchmark Across Data Tasks* ([versioned paper](https://arxiv.org/abs/2604.21696v3)) and the [TEmBed benchmark](https://github.com/IBM/table-representation-evals).
+TEmBed Studio explores which information a tabular representation preserves for discovery, matching, and prediction. It builds on *Towards Universal Tabular Embeddings: A Benchmark Across Data Tasks*, PVLDB 20(2): 229–242 (2026) ([published paper](https://doi.org/10.14778/3849423.3849436); [versioned preprint](https://arxiv.org/abs/2604.21696v3)), and the [TEmBed benchmark](https://github.com/IBM/table-representation-evals).
 
 Studio shares the enclosing TEmBed source checkout. [benchmark-source.json](../benchmark-source.json) declares the source boundary; runs record the repository revision and separate content identities for benchmark and Studio runtime code. The [integration notes](../integration/tembed/README.md) describe shared serializers, reference metrics, and model adapters. See [migration](migration.md) for compatibility with historical traces.
 
