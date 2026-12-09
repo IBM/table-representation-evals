@@ -14,6 +14,8 @@ The development server uses `http://127.0.0.1:5173` and proxies `/api` and `/doc
 
 See [validation](../docs/validation.md) for test commands and interpretation limits. The frontend never imports upstream benchmark internals; scenario data and computed evidence come from the service.
 
+The [static public edition](../docs/static-deployment.md) reuses the result, evidence, and comparison views with a checksummed, read-only publication adapter. After exporting a collection, `npm run build:static` writes `dist-static/` for GitHub Pages or another static host. It includes no API or model runtime. `tests/browser_static.py` verifies the exported site and its downloads under a repository subpath.
+
 The **Focus workspace** control keeps the scenario catalog available and compacts the overview/table preview for presentations. It never changes the actual input sample or saved experiment. Scenarios and task renderers are derived from registry descriptors rather than a fixed three-tab list. Workflow scope explicitly distinguishes discovery-driven execution from a user-bound table; browsing source tables does not change that scope. Prediction distributions summarize frozen held-out evidence and remain separate from edited-record predictions.
 
 To exercise the actual production UI with Playwright/Chromium installed in your Python environment, run the following from `studio/`:

@@ -9,6 +9,7 @@ __pycache__/
 .venv-*/
 node_modules/
 dist/
+dist-static/
 coverage/
 artifacts/
 .cache/

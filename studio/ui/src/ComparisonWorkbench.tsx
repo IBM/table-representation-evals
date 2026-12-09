@@ -7,6 +7,7 @@ import './workbench.css';
 import './generation.css';
 import RobustnessSetup from './RobustnessSetup';
 import { OriginBadge, OriginNotice } from './DataOrigin';
+import { isStaticDemo, resourceUrl } from './publication';
 import { controlledComparisonAvailable, interventionText, originEvidence } from './generation';
 
 function message(error: unknown) { return error instanceof Error ? error.message : 'The comparison request could not be completed.'; }
@@ -18,7 +19,7 @@ export default function ComparisonWorkbench({ scenario, scenarios, request, reci
   const [reviewed, setReviewed] = useState('');
   const [job, setJob] = useState<SuiteJob | null>(null);
   const [recent, setRecent] = useState<SuiteRecent[]>([]);
-  const [view, setView] = useState<'configure' | 'controlled' | 'report' | 'recent'>('configure');
+  const [view, setView] = useState<'configure' | 'controlled' | 'report' | 'recent'>(isStaticDemo ? 'report' : 'configure');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
@@ -60,8 +61,8 @@ export default function ComparisonWorkbench({ scenario, scenarios, request, reci
   async function inspect(id: string) { setWorking(true); setError(''); try { onInspect(await api<RunTrace>(`/runs/${id}`)); } catch (error) { setError(message(error)); } finally { setWorking(false); } }
   async function showRecent() { setView('recent'); try { setRecent((await api<{ experiments: SuiteRecent[] }>('/experiments')).experiments); } catch (error) { setError(message(error)); } }
 
-  return <Dialog open onClose={onClose} wide type="modal" title="Compare a suite" subtitle="Fixed cases, separate protocols, and explicit incomplete evidence."><div className="workbench-content">
-    <nav className="workbench-tabs" aria-label="Comparison views"><button className={view === 'configure' ? 'active' : ''} onClick={() => setView('configure')}>Configure</button><button disabled={!job} className={view === 'report' ? 'active' : ''} onClick={() => setView('report')}>Current report</button><button className={view === 'recent' ? 'active' : ''} onClick={showRecent}>Saved comparisons</button></nav>
+  return <Dialog open onClose={onClose} wide type="modal" title="Compare a suite" subtitle="Fixed cases, separate protocols, and explicit incomplete evidence."><div className="workbench-content">{isStaticDemo && <p className="notice publication-notice"><strong>Precomputed comparison.</strong> Every result, timing, and case below was recorded before publication. Filtering and inspecting the report do not run models.</p>}
+    <nav className="workbench-tabs" aria-label="Comparison views">{!isStaticDemo && <button className={view === 'configure' ? 'active' : ''} onClick={() => setView('configure')}>Configure</button>}<button disabled={!job} className={view === 'report' ? 'active' : ''} onClick={() => setView('report')}>Current report</button><button className={view === 'recent' ? 'active' : ''} onClick={showRecent}>Saved comparisons</button></nav>
     {view === 'configure' && controlledAvailable && <div className="suite-view-options"><button className="button secondary" onClick={() => setView('controlled')}>Test controlled changes</button><p className="small">Keep the same entities and compare one-factor variants.</p></div>}
     {view === 'configure' && request.evaluation_mode === 'exploration' && originEvidence(scenario).origin === 'synthetic_constructed' && <p className="notice">Controlled identity comparisons need a reviewed identity goal. This exploration withholds those scores; return to the planner to review the goal and its labels.</p>}
     {view === 'controlled' && <RobustnessSetup scenario={scenario} request={request} recipes={recipes} onStarted={async value => { setJob(value); onReportOpened(value.request.scenario_id, value.id); setView('report'); setFilter('all'); await onCatalogChanged(); }} />}
@@ -82,7 +83,7 @@ export default function ComparisonWorkbench({ scenario, scenarios, request, reci
     </>}
     {view === 'recent' && (recent.length ? <div className="suite-recent">{recent.map(item => <button key={item.id} onClick={() => openJob(item.id)} disabled={working}><div><strong>{scenarioName(item.request.scenario_id)} · {humanize(item.request.operation)}</strong><OriginBadge value={item} /><small>{new Date(item.created_at).toLocaleString()} · {item.coverage.planned} planned cells · {item.request.split}</small></div><Status status={item.status} /></button>)}</div> : <EmptyState title="No saved comparisons yet" body="Reviewed comparison jobs remain available here, including failed and cancelled cells." />)}
     {view === 'report' && job && <section className="suite-report" data-experiment-id={job.id} data-experiment-status={job.status}>
-      <div className="suite-report-heading"><div><span className="eyebrow">{humanize(job.request.split)} · {humanize(job.request.operation)}</span><h3>{scenarioName(job.request.scenario_id)}</h3><p>{job.decision.objective}</p></div><div><Status status={job.status} /><a className="button subtle" href={`/api/experiments/${job.id}/export`} download><Icon name="download" size={16} />Export report</a>{!suiteTerminal(job.status) && <button className="button secondary" disabled={working} onClick={cancel}>Cancel comparison</button>}</div></div>
+      <div className="suite-report-heading"><div><span className="eyebrow">{humanize(job.request.split)} · {humanize(job.request.operation)}</span><h3>{scenarioName(job.request.scenario_id)}</h3><p>{job.decision.objective}</p></div><div><Status status={job.status} /><a className="button subtle" href={resourceUrl(`/api/experiments/${job.id}/export`)} download><Icon name="download" size={16} />Export report</a>{!suiteTerminal(job.status) && <button className="button secondary" disabled={working} onClick={cancel}>Cancel comparison</button>}</div></div>
       <OriginNotice value={job.plan} />
       <dl className="workbench-counts"><div><dt>Planned cells</dt><dd>{job.coverage.planned}</dd></div><div><dt>Completed</dt><dd>{job.coverage.statuses.completed ?? 0}</dd></div><div><dt>Scored</dt><dd>{job.coverage.scored}</dd></div><div><dt>Other statuses</dt><dd>{Object.entries(job.coverage.statuses).filter(([name]) => name !== 'completed').map(([name, count]) => `${count} ${humanize(name).toLowerCase()}`).join(' · ') || 'None'}</dd></div></dl>
       {!suiteTerminal(job.status) && <p className="notice" role="status">The bounded queue is running. Reopen Compare a suite to return to this report. Cancellation waits for the current worker call to finish.</p>}

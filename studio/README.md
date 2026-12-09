@@ -8,6 +8,8 @@ An optional interactive extension of [TEmBed](../README.md), providing a local r
 
 The shared workspace connects a controlled change to an observed consequence. Optional guidance and technical evidence stay with the same experiment.
 
+For a public site without an inference server, see the [static GitHub Pages edition](docs/static-deployment.md). It preserves saved results, complete comparisons, source inspection, and downloadable evidence with explicit precomputed labels.
+
 ## Get started
 
 Use a **Git checkout of TEmBed** that includes this `studio/` directory. Studio setup is independent of the benchmark’s conda setup; it creates only Studio environments and frontend assets. The tested runtime is an Apple Silicon Mac with Python 3.12.12, uv 0.11.32, Node 26.5.0, and npm 11.17.0. See [requirements](docs/requirements.md) and [installation](docs/installation.md).

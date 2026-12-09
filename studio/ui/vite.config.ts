@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'static' ? './' : '/',
   server: {
     port: 5173,
     strictPort: true,
@@ -9,5 +10,5 @@ export default defineConfig({
       '/docs': 'http://127.0.0.1:8000',
     },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
-});
+  build: { outDir: mode === 'static' ? 'dist-static' : 'dist', emptyOutDir: true },
+}));

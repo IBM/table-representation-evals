@@ -1,3 +1,5 @@
+import { isStaticDemo, readPublished } from './publication.ts';
+
 export type JsonObject = Record<string, unknown>;
 export type Operation = 'search' | 'compare' | 'predict';
 export type Level = 'table' | 'column' | 'cell' | 'row' | 'workflow';
@@ -19,6 +21,7 @@ export interface Selection extends JsonObject { policy?: string; selected_recipe
 export interface RunTrace { schema_version: string; id: string; scenario_id: string; task_family?: TaskFamily; task_id?: string; dataset_id?: string; operation: Operation; created_at: string; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'; execution: 'computed' | 'cached'; progress?: { phase?: string; completed?: number; total?: number }; request: RunRequest; results: Result[]; outcome?: JsonObject; evidence?: JsonObject; provenance?: JsonObject; timings?: { total_ms?: number; phases?: JsonObject }; selection?: Selection; warnings?: string[]; errors?: { recipe_id?: string; message: string }[]; cached_from?: string | null; replay_of?: string | null }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (isStaticDemo) return readPublished<T>(path, init);
   const response = await fetch(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as JsonObject;
