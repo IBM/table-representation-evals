@@ -1,8 +1,32 @@
 # Getting Started
 
+Start with **Meet TEmBed · 5-minute tour** on the home page to understand the library, Studio, and your adoption options. The [interactive introduction guide](introduction.md) includes a full story and a first benchmark run.
+
+
 Studio asks: **does a representation preserve the information your task needs?** A representation turns a table, row, column, or value into something a search or prediction method can use. The best choice can change with the task.
 
 Complete [installation](installation.md), run `python3 studio/scripts/studio.py run` from the TEmBed repository root, and open <http://127.0.0.1:8000/>. This tour needs no background in embeddings.
+
+## First visit to the public demo
+
+The public page lets you explore recorded experiments without installing models. Choose one of three goals: **find and verify data**, **match records across sources**, or **predict a numeric value**. Start with the flight example, select a task in its workflow map, and open a ranked item to inspect its source. Settings and full evidence are available when you need them. Clicking a saved example does not run a new experiment.
+
+Studio helps answer a practical question: which method preserves the information your application needs? Its value is the connection between a comparison and the actual inputs, source records, judgments, and costs behind it. A result can reveal a failure worth investigating as well as a successful match.
+
+## Four terms to keep separate
+
+| Term | Example |
+| --- | --- |
+| Task: the job to do | Find a relevant table; find a column; retrieve a stored value. |
+| Representation: the form of the data used for that job | A whole table, column, row, or cell encoded as features or vectors. |
+| Method: how the job is performed | Granite, E5, or a TF-IDF baseline, together with input preparation and settings. Saved traces call a specified method a **recipe**. |
+| Workflow: connected tasks | Discover a table, then search its columns and values. The selected table becomes the later tasks’ search scope. |
+
+Comparing several methods on the same task is a **method comparison**. It does not by itself create a workflow.
+
+The published flight example contains a real linked workflow: **Granite table discovery → E5 column search and TF-IDF value search**. Column and value searches independently use the discovered table; the top column does not restrict the value search. The map shows the recorded method and outcome for each task. In the published example, the table target is first, the first annotated column target is third, and no annotated value target appears in the returned list. The labels cover only part of the question. Inspecting the source record is necessary to connect aircraft, route, date, and times; retrieval metrics do not certify a complete answer.
+
+The structural challenge is a separate investigation of the flight table. Record matching and prediction compare alternative methods within one task. Studio does not currently provide an arbitrary workflow builder connecting record matching, prediction, and every other task family.
 
 ## Start with your situation
 

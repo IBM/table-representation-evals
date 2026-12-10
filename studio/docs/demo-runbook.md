@@ -2,6 +2,23 @@
 
 Start with an application question and follow one dataset through a reviewed plan, comparison, explanation, and reusable evidence. The task-family overview below provides a second route for broader exploration. For a first installation, follow [installation](installation.md); for an untimed introduction, see [Getting Started](getting-started.md).
 
+## First two minutes on the public page
+
+Keep one question on screen: find a particular flight’s scheduled and actual departure times. Explain the purpose before introducing model names. The public page shows precomputed results; the local application executes new experiments.
+
+| Time | Show | Explain |
+| --- | --- | --- |
+| 0:00–0:20 | Three goal cards, then the flight example | Studio helps choose methods for a concrete data task by connecting comparisons to inspectable evidence. |
+| 0:20–0:45 | The linked workflow map | Whole-table discovery finds a dataset. Column and value searches both use that dataset. Tasks, representation levels, and methods are separate choices. |
+| 0:45–1:10 | Select the table, column, and value nodes | This recorded run uses Granite, E5, and TF-IDF. It finds the table target first, a column target third, and misses the annotated value target in the returned list. |
+| 1:10–1:30 | Open N627AE in the value ranking | Inspect the original record to connect the aircraft, route, date, and times. Partial annotations do not certify a full answer. |
+| 1:30–1:50 | Open **Next investigation: Challenge the flight relationships** | A separate structural test asks whether moving destinations between flights changes the facts. The recorded count changes from six to four. |
+| 1:50–2:00 | Show the comparison and local-installation actions | Compare methods across more cases, inspect inputs, and keep reproducible evidence. Bring your own data to local Studio. |
+
+Call model alternatives **methods** and connected tasks a **workflow**. Explain “recipe” once as the legacy trace name for a method plus its settings. The flight workflow uses three retrieval tasks and representation levels; it does not automatically compose the other task families or generate a verified natural-language answer.
+
+For a video, hold each task map or result long enough to read it. Use a visible fork from the selected table to columns and values. Avoid narrating a sequential column-to-value dependency. Present the structural challenge as a new investigation, with its own question and evidence. Keep installation, source hashes, and reproduction prerequisites in the detailed walkthrough.
+
 ## Start the local application
 
 From the TEmBed repository root, verify the prepared assets and start Studio:

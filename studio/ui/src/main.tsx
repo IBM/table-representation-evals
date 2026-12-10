@@ -4,5 +4,6 @@ import App from './App';
 import StaticDemo from './StaticDemo';
 import { isStaticDemo } from './publication';
 import './styles.css';
+import IntroductionHost from './introduction/Introduction';
 
-createRoot(document.getElementById('root')!).render(<React.StrictMode>{isStaticDemo ? <StaticDemo /> : <App />}</React.StrictMode>);
+createRoot(document.getElementById('root')!).render(<React.StrictMode><IntroductionHost>{isStaticDemo ? <StaticDemo /> : <App />}</IntroductionHost></React.StrictMode>);

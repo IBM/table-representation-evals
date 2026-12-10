@@ -1,0 +1,23 @@
+.workflow-intro h3{font:400 26px/1.2 Georgia,serif;color:#244f44;margin:10px 0}
+.workflow-intro p,.workflow-scope,.workflow-takeaway,.workflow-ranking>p{font-size:13px;line-height:1.65;color:#52685e}
+.workflow-map{display:grid;grid-template-columns:minmax(0,1fr) 60px minmax(0,1fr);grid-template-areas:"table connection column" "table connection cell";gap:12px;margin:22px 0 14px;align-items:stretch}
+.workflow-node{display:flex;flex-direction:column;gap:9px;text-align:left;background:#fff;border:1px solid #b7cbbd;border-radius:10px;padding:18px;color:#294b40;min-width:0}
+.workflow-node:hover{background:#f3f8f2}
+.workflow-node.active{background:#edf6eb;border:2px solid #3e765a;padding:17px}
+.workflow-node strong{font-size:17px;line-height:1.3}
+.workflow-node>span:not(.eyebrow){font-size:13px;line-height:1.5}
+.workflow-node small{font-size:12px;line-height:1.5;overflow-wrap:anywhere;color:#5c6e64}
+.workflow-node .workflow-action{font-weight:600;margin-top:auto;padding-top:4px}
+.workflow-table{grid-area:table;align-self:center}.workflow-column{grid-area:column}.workflow-cell{grid-area:cell}
+.workflow-connection{grid-area:connection;color:#668d73;display:flex;align-items:center}
+.workflow-connection svg{width:100%;height:100%;min-height:300px}
+.workflow-scope{padding:12px 0;margin:0 0 15px}
+.workflow-scope strong{display:block;font-weight:500}
+.workflow-ranking{border-top:1px solid var(--line);padding-top:20px}
+.workflow-ranking h4{font-size:18px;color:#294b40;margin:0 0 7px}
+.workflow-ranking>p{margin:0 0 15px}
+.workflow-check{font-size:12px;line-height:1.6;background:#f1f4f7;padding:10px 12px;border-radius:6px;color:#3f5366;margin:0 0 10px}
+.workflow-takeaway{background:#f3f6f1;border-left:3px solid #749275;padding:14px 17px;margin:20px 0}
+@media(max-width:540px){.workflow-map{grid-template-columns:20px 1fr;grid-template-areas:"table table" "connection column" "connection cell";gap:10px}.workflow-connection{font-size:0;padding:0;border-left:2px solid #9ab59f;height:100%;width:12px;align-self:stretch}.workflow-connection svg{display:none}.workflow-node{padding:15px}.workflow-node.active{padding:14px}.workflow-intro h3{font-size:23px}}
+
+.ranking-expand{margin:12px 20px;font-size:12px}.result-card>.evidence-details{margin:5px 20px 10px}.result-card>.evidence-details .small{line-height:1.6;margin:12px 0}

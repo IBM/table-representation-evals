@@ -7,7 +7,7 @@ const PRESENTATIONS: Record<TaskFamily, { icon: IconName; concept: string; limit
     concept: 'An embedding turns a table or part of it into numbers. Similar descriptions can help us find relevant data, but that does not guarantee that relationships between values are preserved.',
     limit: 'Reordering whole records preserves this relation. Moving one column’s values can change the facts. One unchanged query answer does not prove equal tables.',
     firstStep: 'Use an example question to find relevant data.',
-    observation: 'Which recipe retrieves useful data, and what did it actually receive?',
+    observation: 'Can we find the table, attributes, and values needed for this question?',
   },
   record_retrieval: {
     icon: 'link',
@@ -30,7 +30,7 @@ export const LEVEL_LABELS: Record<Level, string> = {
   column: 'Columns · find an attribute',
   cell: 'Values · ground a phrase',
   row: 'Rows · find a record',
-  workflow: 'Linked workflow · table to value',
+  workflow: 'Linked tasks · table → columns and values',
 };
 
 export const OPERATION_LABELS: Record<Operation, string> = { search: 'Find data', compare: 'Challenge', predict: 'Predict' };

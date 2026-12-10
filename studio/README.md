@@ -1,8 +1,13 @@
 # TEmBed Studio
 
-**Does the representation preserve what your data task needs?**
+New to the project? Open **Meet TEmBed · 5-minute tour** in Studio, or read [how the library and Studio work together](docs/introduction.md). The interactive introduction includes an essentials path, a full story, and a starter benchmark configuration.
+
+
+**Find the right method for your table data.**
 
 An optional interactive extension of [TEmBed](../README.md), providing a local research workbench for finding data, reconciling records, and predicting numeric values. Start with a use case, review the proposed task and evidence, then explore a case or compare a bounded suite. A shared registry supports prepared examples, imported datasets, and reusable scenarios. Runs retain actual model inputs, source identities, and replayable evidence. The synthetic learning lab is clearly separate from research measurements.
+
+Studio helps you compare methods on the same inputs, inspect what they miss, and keep experiments you can repeat. Start with the flight example: a table-discovery task supplies the search scope for column and value retrieval, using a different method at each representation level. Matching and prediction examples compare alternatives within one task. The [first-visit guide](docs/getting-started.md#four-terms-to-keep-separate) explains tasks, representations, methods, and connected workflows.
 
 ![TEmBed Studio: three task entry points and a real experiment comparing original and changed table records](docs/images/workspace.png)
 

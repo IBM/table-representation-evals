@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { api, humanize, stringValue, type JsonObject, type RankedItem, type Recipe, type RunTrace, type Scenario, type ScenarioSummary } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { api, stringValue, type JsonObject, type RankedItem, type Recipe, type RunTrace, type Scenario, type ScenarioSummary } from './api';
 import { Badge, Details, Dialog, EmptyState, JsonBlock, KeyValues, Logo, TableView } from './components';
 import { EvidenceView, ResultView } from './Results';
+import ExperimentBrief, { TermsGuide } from './ExperimentBrief';
 import ComparisonWorkbench from './ComparisonWorkbench';
 import Icon from './Icon';
 import { getPublication, resourceUrl, siteUrl, studioSourceUrl, type Publication } from './publication';
 import { scenarioPresentation } from './scenarios';
 import './static.css';
+import { IntroductionLink } from './introduction/Introduction';
 
 const INSTALLATION = `${studioSourceUrl}/docs/installation.md`;
 const REPRODUCTION = `${studioSourceUrl}/docs/benchmark-bridge.md`;
@@ -26,6 +28,7 @@ function message(error: unknown) { return error instanceof Error ? error.message
 function currentSelection() { const query = new URLSearchParams(location.search); return { scenario: query.get('scenario'), run: query.get('run'), report: query.get('report') }; }
 
 export default function StaticDemo() {
+  const focusAfterNavigation = useRef(false);
   const [publication, setPublication] = useState<Publication>();
   const [scenarios, setScenarios] = useState<ScenarioSummary[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -80,8 +83,19 @@ export default function StaticDemo() {
     return () => { alive = false; };
   }, [publication, selection, retry]);
 
+  useEffect(() => {
+    if (!loading && !error && focusAfterNavigation.current) {
+      const workspace = document.getElementById('published-workspace');
+      workspace?.focus({ preventScroll: true });
+      workspace?.scrollIntoView({ block: 'start' });
+      focusAfterNavigation.current = false;
+    }
+  }, [loading, error]);
+
   function navigate(scenarioId: string, runId?: string, reportId?: string) {
+    focusAfterNavigation.current = true;
     const url = new URL(location.href);
+    url.hash = '';
     url.search = '';
     url.searchParams.set('scenario', scenarioId);
     if (runId) url.searchParams.set('run', runId);
@@ -108,32 +122,40 @@ export default function StaticDemo() {
   const sourceRecord = run?.request.record_id ? scenario?.tables.flatMap(table => table.rows.map(row => ({ ...row, table_id: table.id }))).find(row => row.id === run.request.record_id && (!run.request.table_id || row.table_id === run.request.table_id)) : undefined;
   const inspectedTable = scenario?.tables.find(table => table.id === inspected?.table_id);
   const inspectedRecord = inspectedTable?.rows.find(row => row.id === (inspected?.row_id ?? inspected?.id));
+  const sourceFeatures = sourceRecord ? Object.fromEntries(Object.entries(sourceRecord.values).filter(([key]) => run?.operation !== 'predict' || key !== scenario?.metadata?.target_column)) : {};
   const hasBundle = !!run && !!publication?.routes[`/api/runs/${run.id}/bundle`];
 
   return <>
     <a className="skip-link" href="#published-workspace">Skip to the experiment</a>
     <header className="topbar static-topbar"><div className="topbar-inner"><a className="brand-home" href={siteUrl('')} aria-label="TEmBed Studio public demo home"><Logo /></a><nav className="top-actions" aria-label="Demo resources"><button className="button subtle" onClick={() => setPanel('primer')}><Icon name="book" size={17} />Learning lab</button><button className="button subtle" onClick={openPublication}>About this collection</button><a className="button secondary" href={INSTALLATION} target="_blank" rel="noreferrer">Run Studio locally<Icon name="external" size={14} /></a></nav></div></header>
     <main className="page static-page">
-      <section className="static-intro"><div><span className="eyebrow">A question, a comparison, inspectable evidence</span><h1>What must your representation preserve?</h1><p>Follow the airline investigation, then explore corresponding records and numeric prediction. Every result connects to its inputs, comparison protocol, and source evidence.</p></div><div className="publication-label"><Badge tone="purple">Precomputed public demo</Badge><p>Real experiments, recorded in advance.<br />No models run in your browser.</p>{publication && <small>Published {new Date(publication.published_at).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</small>}</div></section>
-      <div className="publication-banner" role="note"><Icon name="info" size={19} /><p><strong>Explore saved results.</strong> Choose experiments, open every comparison case, reveal targets, and inspect or download the evidence. New inputs, imports, and recomputation are available in the local Studio.</p></div>
-      <nav className="static-scenarios" aria-label="Published tasks">{scenarios.map(item => <button className={scenario?.id === item.id ? 'active' : ''} key={item.id} aria-pressed={scenario?.id === item.id} onClick={() => { setReturnReport(null); navigate(item.id); }}><Icon name={scenarioPresentation(item).icon} size={22} /><span><small>{humanize(item.task_family ?? 'Experiment')}</small><strong>{item.title}</strong></span></button>)}</nav>
+      <section className="static-intro"><div><span className="eyebrow">TEmBed Studio · From a data problem to a tested choice</span><h1>Find the right method for your table data.</h1><p>Find useful data, match records, or predict a value. Compare methods on the same inputs, inspect what they miss, and keep an experiment you can repeat.</p><div className="static-intro-actions"><IntroductionLink className="button primary">Meet TEmBed · 5-minute tour</IntroductionLink><a className="button secondary" href="#published-workspace">Explore the example <span aria-hidden="true">↓</span></a></div></div><div className="publication-label"><Badge tone="purple">Precomputed public demo</Badge><p>Real experiments, recorded in advance. Click through results here; run Studio locally to try your own data.</p></div></section>
+      <nav className="static-scenarios" aria-label="Published tasks">{(['analytics', 'record_retrieval', 'regression'] as const).map(family => {
+        const items = scenarios.filter(item => scenarioPresentation(item).family === family);
+        if (!items.length) return null;
+        return <section className="static-task-group" key={family}><h2><Icon name={scenarioPresentation(items[0]).icon} size={21} />{family === 'analytics' ? 'Find and verify data' : family === 'record_retrieval' ? 'Match records across sources' : 'Predict a numeric value'}</h2><p>{family === 'analytics' ? 'Link table discovery to column and value search.' : family === 'record_retrieval' ? 'Check identity, beyond similar wording.' : 'Test whether a representation keeps useful signals.'}</p><div>{items.map(item => <button className={scenario?.id === item.id ? 'active' : ''} key={item.id} aria-pressed={scenario?.id === item.id} onClick={() => { setReturnReport(null); navigate(item.id); }}>{item.title}<span aria-hidden="true"> →</span></button>)}</div></section>;
+      })}</nav>
+      <TermsGuide />
       {error && <div className="notice warning" role="alert"><span>{error}</span><button className="button secondary" onClick={() => setRetry(value => value + 1)}>Retry loading</button></div>}
       {loading && <div className="static-loading" role="status"><span className="spinner" />Loading published evidence…</div>}
-      {!loading && scenario && run && <section id="published-workspace" className="workspace static-workspace" aria-label="Published experiment">
-        <div className="workspace-heading"><div><div className="workspace-kicker"><Icon name={meta.icon} size={17} /><span>{scenario.title}</span><Badge tone="purple">Precomputed</Badge></div><h2>{entry?.title ?? 'Recorded comparison case'}</h2><p>{entry?.description}</p></div><div className="workspace-help"><button className="button subtle" aria-pressed={guide} onClick={() => setGuide(!guide)}><Icon name="book" size={16} />{guide ? 'Hide guide' : 'Guide me'}</button><button className="button subtle" onClick={() => setPanel('explain')}><Icon name="info" size={16} />Explain this</button></div></div>
+      {!loading && scenario && run && <section id="published-workspace" tabIndex={-1} className="workspace static-workspace" aria-label="Published experiment">
+        <div className="workspace-heading"><div><div className="workspace-kicker"><Icon name={meta.icon} size={17} /><span>{scenario.title}</span><Badge tone="purple">Precomputed</Badge></div><h2>{entry?.title ?? 'Recorded comparison case'}</h2></div><div className="workspace-help"><button className="button subtle" aria-pressed={guide} onClick={() => setGuide(!guide)}><Icon name="book" size={16} />{guide ? 'Hide guide' : 'Guide me'}</button><button className="button subtle" onClick={() => setPanel('explain')}><Icon name="info" size={16} />Explain this</button></div></div>
         <div className="static-columns"><aside className="static-controls" aria-label="Saved experiment selection">
-          <span className="eyebrow">Published experiments</span><div className="static-run-list">{featured.map(item => <button key={item.id} className={run.id === item.id ? 'active' : ''} aria-pressed={run.id === item.id} onClick={() => navigate(item.scenario_id, item.id)}><span>{humanize(item.operation)}</span><strong>{item.title}</strong></button>)}</div>
-          {!entry?.featured && <p className="notice">You are inspecting one recorded cell from a comparison report.</p>}
-          <section className="static-comparisons"><h3>Compare the same cases</h3><p>Quality, costs, paired outcomes, and every planned cell.</p>{comparisons.map(item => <button className="button secondary" key={item.id} onClick={() => openReport(item.id)}><Icon name="chart" size={17} /><span>{item.title}<small>{item.planned} recorded cells</small></span></button>)}{returnReport && <button className="text-button" onClick={() => openReport(returnReport)}>Back to the comparison report</button>}</section>
-          <Details title="Recorded experiment settings" open><KeyValues value={{ question: run.request.query || undefined, record: run.request.record_id, representation: run.request.level, recipes: run.request.recipe_ids.join(', '), transformation: run.request.transformation, column: run.request.column_id, seed: run.request.seed, cutoff: run.request.k, candidates: run.request.candidate_scope, serialization: run.request.serialization }} limit={12} />{Object.keys(run.request.feature_overrides).length > 0 && <><h4>Recorded feature changes</h4><KeyValues value={run.request.feature_overrides} /></>}</Details>
+          <span className="eyebrow">Choose a saved example</span><div className="static-run-list">{featured.map(item => <button key={item.id} className={run.id === item.id ? 'active' : ''} aria-pressed={run.id === item.id} onClick={() => navigate(item.scenario_id, item.id)}><span>{item.operation === 'compare' ? 'Check relationships' : item.operation === 'predict' ? 'Compare predictions' : 'Follow retrieval'}</span><strong>{item.title}</strong></button>)}</div>
+          {!entry?.featured && <p className="notice">You are inspecting one recorded result from a comparison report.</p>}
+          <section className="static-comparisons"><h3>Compare the same cases</h3><p>Test whether a result holds across more examples. Compare methods on the same cases.</p>{comparisons.map(item => <button className="button secondary" key={item.id} onClick={() => openReport(item.id)}><Icon name="chart" size={17} /><span>{item.title.replace(/recipes/gi, 'methods')}<small>{item.planned} recorded case × method × variant results</small></span></button>)}{returnReport && <button className="text-button" onClick={() => openReport(returnReport)}>Back to the comparison report</button>}</section>
+          <Details title="Recorded experiment settings"><KeyValues value={{ question: run.request.query || undefined, record: run.request.record_id, task_scope: run.request.level === 'workflow' ? 'Linked table, column, and value retrieval' : run.request.level, candidate_methods: run.request.recipe_ids.map(id => recipes.find(recipe => recipe.id === id)?.label ?? id).join(', '), transformation: run.request.transformation, column: run.request.column_id, seed: run.request.seed, cutoff: run.request.k, candidates: run.request.candidate_scope, serialization: run.request.serialization }} limit={12} />{Object.keys(run.request.feature_overrides).length > 0 && <><h4>Recorded feature changes</h4><KeyValues value={run.request.feature_overrides} /></>}</Details>
           <p className="static-note">Settings describe this saved experiment. To try another question or transformation, <a href={INSTALLATION} target="_blank" rel="noreferrer">run Studio locally</a>.</p>
         </aside><div className="static-results">
-          {guide && <section className="static-guide" aria-label="Experiment guide"><span className="eyebrow">What to investigate</span><h3>{meta.observation}</h3><p>{meta.concept}</p><ol>{meta.guide.map(step => <li key={step.title}><strong>{step.title}</strong><span>{step.body}</span></li>)}</ol><p className="small">This edition lets you inspect the published outcomes of those steps. Model execution took place before publication.</p></section>}
-          <div className="static-source-heading"><h3>{sourceRecord ? 'The source record' : 'The source data'}</h3><button className="button subtle" onClick={() => setPanel('data')}>Browse source data</button></div>
-          {sourceRecord ? <div className="static-source-record"><code>{sourceRecord.id}</code><KeyValues value={sourceRecord.values} limit={32} /><p className="small">{Object.keys(run.request.feature_overrides).length ? 'Original features shown here; recorded edits appear in the settings and trace.' : 'The same source record is retained with this result.'}</p></div> : selectedTable && <TableView table={selectedTable} maxRows={5} caption={`${selectedTable.name ?? selectedTable.id} · source preview`} />}
-          <div className="static-result-toolbar"><div><Badge tone="purple">Precomputed result</Badge><span className="small">Recorded {new Date(run.created_at).toLocaleString()} · {humanize(run.execution)} originally</span></div><div><button className="button secondary" onClick={() => setPanel('evidence')}><Icon name="inspect" size={16} />Inspect evidence</button><a className="button subtle" href={resourceUrl(`/api/runs/${run.id}/export`)} download><Icon name="download" size={16} />Export trace</a><button className="button subtle" onClick={() => setPanel('transfer')}>Reproduce locally</button></div></div>
-          <p className="static-timing-note">All scores, predictions, and timings below belong to the original recorded execution. Page loading time is separate.</p>
-          <ResultView key={run.id} run={run} onInspect={setInspected} />
+          {guide && <ExperimentBrief key={`brief-${run.id}`} run={run} scenario={scenario} />}
+          <div className="static-result-toolbar"><div><Badge tone="purple">Precomputed result</Badge></div><div><button className="button secondary" onClick={() => setPanel('evidence')}><Icon name="inspect" size={16} />Inspect evidence</button><a className="button subtle" href={resourceUrl(`/api/runs/${run.id}/export`)} download><Icon name="download" size={16} />Export trace</a><button className="button subtle" onClick={() => setPanel('transfer')}>Reproduce locally</button></div></div>
+          <p className="static-timing-note">You are exploring a saved result. Scores and timings come from the original run; clicking here does not run a model.</p>
+          <ResultView key={`result-${run.id}`} run={run} compact onInspect={setInspected} />
+          <Details key={`source-${run.id}`} title={sourceRecord ? 'Inspect the original input record' : 'Inspect the source table'}>
+            <div className="static-source-heading"><h3>{sourceRecord ? 'Input attributes' : 'Source preview'}</h3><button className="button subtle" onClick={() => setPanel('data')}>Browse source data</button></div>
+            {sourceRecord ? <div className="static-source-record"><code>{sourceRecord.id}</code><KeyValues value={sourceFeatures} limit={32} /><p className="small">{Object.keys(run.request.feature_overrides).length ? 'Original features shown here; recorded edits appear in the settings and trace.' : run.operation === 'predict' ? 'The target is excluded from these input attributes. Reveal it in the prediction result.' : 'The same source record is retained with this result.'}</p></div> : selectedTable && <TableView table={selectedTable} maxRows={5} caption={`${selectedTable.name ?? selectedTable.id} · source preview`} />}
+          </Details>
+          <section className="static-next"><h3>What to try next</h3>{featured.filter(item => item.id !== run.id).map(item => <button key={item.id} className="button secondary" onClick={() => navigate(item.scenario_id, item.id)}>{item.operation === 'compare' ? 'Next investigation: ' : 'Another saved example: '}{item.title} →</button>)}{comparisons[0] && <button className="button secondary" onClick={() => openReport(comparisons[0].id)}>Compare methods across more cases →</button>}<p>Bring your own question or data to <a href={INSTALLATION} target="_blank" rel="noreferrer">local Studio</a> to run a new experiment.</p></section>
         </div></div>
       </section>}
       {!loading && !scenario && !error && <EmptyState title="Choose a published task" body="Open a saved experiment to explore its results and evidence." />}

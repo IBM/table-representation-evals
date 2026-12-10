@@ -2,6 +2,9 @@
 
 | Term | Meaning in Studio |
 | --- | --- |
+| Task | The job to do, such as discovering a table, retrieving a record, or predicting a number. |
+| Workflow | Connected tasks where an output determines a later input or search scope. In the retrieval workflow, table discovery supplies the scope for independent column and value searches. |
+| Method | A model or baseline with its input preparation and settings; the interface’s term for what saved traces call a recipe. |
 | Representation | A form of the data used by a task; it can be raw features, serialized text, or a learned structure. |
 | Embedding / encoder | A learned numerical representation / the model that produces it. |
 | Granularity | The represented object: cell, row, column, or table. |
@@ -19,7 +22,7 @@
 | RMSE / MAE | Aggregate prediction error measures; both require the target scale and unit. |
 | Held-out evaluation | Assessment on records excluded from fitting and recipe selection. |
 | Leakage | Evaluation information influencing training, input preparation, selection, or serving when the protocol should exclude it. |
-| Recipe | A fully specified model, data preparation, input coverage, configuration, and revision for an operation. |
+| Recipe | The saved-trace term for a fully specified method, data preparation, input coverage, configuration, and revision for an operation. Comparing recipes is distinct from linking tasks into a workflow. |
 | Trace | The inspectable record of actual inputs, outputs, costs, failures, provenance, and evaluation scope. |
 | Projection | A lower-dimensional picture of representations; it can distort original distances. |
 

@@ -1,0 +1,491 @@
+{
+  "essentials": [
+    {
+      "id": "decisions",
+      "act": "1 · The problem",
+      "title": "Choose methods for your table data.",
+      "subtitle": "TEmBed provides reusable evaluation tools. Studio makes their evidence explorable.",
+      "cards": [
+        [
+          "FIND",
+          "Where is the information?",
+          "Locate the dataset and fields that answer a question."
+        ],
+        [
+          "CONNECT",
+          "Are these the same thing?",
+          "Reconcile records whose descriptions differ."
+        ],
+        [
+          "PREDICT",
+          "What value should we expect?",
+          "Estimate an outcome from known attributes."
+        ]
+      ],
+      "takeaway": "The goal is a useful, checkable result from your data.",
+      "narration": [
+        "Your organization has tables: products, customers, flight logs, measurements. You want to find information, connect records, or predict a value. Different methods can help, but a plausible result is not enough: you need to know whether a method preserves the information your task depends on.",
+        "TEmBed helps you test that systematically. TEmBed Studio lets you explore the evidence. This tour explains the foundation, follows one question, and shows how to start using the project."
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "representation",
+      "act": "1 · The problem",
+      "title": "A model works through a representation.",
+      "subtitle": "A representation puts data into a form that a method can compare or use.",
+      "visual": "representation",
+      "takeaway": "What reaches the method affects what it can recognize.",
+      "narration": [
+        "A representation is the form of the data a method works with. An embedding is one kind: a list of numbers that can support comparison or prediction. You can represent a cell, a row, a column, or a whole table.",
+        "Each view serves a different job. Similar product wording does not necessarily mean the same product. TEmBed evaluates capabilities across tasks and levels, because strength on one test does not establish strength on another."
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "library",
+      "act": "2 · Reuse the library",
+      "title": "Build on TEmBed’s evaluation machinery.",
+      "subtitle": "Reusable Python components and configuration connect your methods to shared tests.",
+      "visual": "library",
+      "takeaway": "Spend your effort on the method and the application question.",
+      "seconds": 32,
+      "narration": [
+        "TEmBed is a reusable software foundation as well as a benchmark. Its Python packages contain input preparation helpers, model interfaces, task implementations, dataset loaders, and evaluation utilities. Configuration connects a selected method, task, and dataset; the runner executes the experiment and saves results.",
+        "You can run supported methods or implement the interfaces for your own approach. Reusing this machinery lets you concentrate on your method and evaluation question. You still prepare dependencies and data, and choose an appropriate protocol."
+      ]
+    },
+    {
+      "id": "reuse",
+      "act": "2 · Reuse the library",
+      "title": "Studio shows that reuse in practice.",
+      "subtitle": "Follow a concrete path from table data to model input and evaluated results.",
+      "visual": "reuse",
+      "takeaway": "The same foundation supports a benchmark runner and an interactive workbench.",
+      "seconds": 30,
+      "narration": [
+        "Studio demonstrates that reuse. It calls TEmBed’s row, column, and table serializers, uses reference retrieval metrics and annotations, and calls shared TARTE and TabDPT adapters.",
+        "Studio adds task composition, interactive source inspection, comparisons, and recorded traces. You can see both the original data and the input sent to a method. Its bounded interactive experiments have different protocols from full benchmark runs; they help you investigate a choice before broadening the evaluation."
+      ]
+    },
+    {
+      "id": "airline",
+      "act": "3 · One question",
+      "title": "Imagine an airline team building a data assistant.",
+      "subtitle": "An operations analyst needs to investigate a particular flight.",
+      "visual": "question",
+      "takeaway": "The situation is illustrative; the example uses a recorded public BIRD data slice.",
+      "narration": [
+        "Imagine an airline data team building an assistant for operations analysts. An analyst asks for the scheduled and actual departure times of the Philadelphia-to-Harrisburg flight on August 13, 2018, using aircraft N627AE.",
+        "Now the fields have a purpose: the date, aircraft, route, and times must belong to the same flight. We use a recorded public data example to investigate how retrieval locates those facts. The airline team is an illustrative scenario."
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "methods",
+      "act": "4 · Follow the evidence",
+      "title": "Connect tasks, then choose methods for each.",
+      "subtitle": "A task is the job. A method is how that job is performed.",
+      "visual": "methods",
+      "takeaway": "A saved “recipe” specifies a method and its settings; a workflow connects tasks.",
+      "narration": [
+        "The recorded workflow first discovers a table, then searches its columns and values independently. The table result determines where both later tasks look. Granite, E5, and TF-IDF perform the three jobs, using different representation levels and methods.",
+        "This is task composition. A saved recipe describes one method and its settings; a workflow connects tasks. Studio exposes the dependency and intermediate rankings, so you can locate a weak step instead of judging only a plausible final answer."
+      ],
+      "seconds": 35
+    },
+    {
+      "id": "inspection",
+      "act": "4 · Follow the evidence",
+      "title": "Open the result. Connect it back to the facts.",
+      "subtitle": "In Studio, selecting a ranked item opens its recorded source evidence.",
+      "visual": "source",
+      "takeaway": "Inspect both the original data and the input the method actually received.",
+      "narration": [
+        "The annotated table is ranked first, the column target third, and the value target is missing. The annotations cover only part of the question. This is useful diagnostic evidence, not a complete answer certificate.",
+        "Open the retrieved aircraft identifier and inspect its source row: it records scheduled departure at 5:19 p.m. and actual departure at 5:22 p.m. Inspecting the source and actual model input helps separate missing information from a method’s response to that information."
+      ],
+      "seconds": 30
+    },
+    {
+      "id": "consequence",
+      "act": "5 · Test what could go wrong",
+      "title": "A familiar-looking table can give a different answer.",
+      "subtitle": "The recorded Philadelphia-to-Harrisburg flight count changes after the destination shuffle.",
+      "visual": "consequence",
+      "takeaway": "Finding similar content and preserving relationships require separate evidence.",
+      "narration": [
+        "The same team also needs to detect damaged relationships. Reordering whole rows preserves flight facts. Moving destinations between rows changes them, even when every column retains its values.",
+        "In the recorded structural test, the route’s flight count changes from six to four. MiniLM fails the comparison; TARTE passes with a very small margin. Studio makes the consequence and margin visible. Finding similar content and preserving relationships need separate tests."
+      ],
+      "seconds": 28
+    },
+    {
+      "id": "integrate",
+      "act": "6 · Adopt TEmBed",
+      "title": "Start with one task, one dataset, one method.",
+      "subtitle": "A real run configuration connects your question to the existing benchmark runner.",
+      "visual": "integrate",
+      "takeaway": "Change the configuration to compare another supported method under the same task.",
+      "seconds": 30,
+      "narration": [
+        "To adopt TEmBed, begin with one supported task and dataset. After benchmark setup and data preparation, save this example under configs/runs and invoke the runner. It evaluates a sentence-transformer on Amazon–Google record retrieval and writes results with the resolved configuration.",
+        "To evaluate your own model, implement its supported component interfaces and register an approach configuration. You reuse the existing task machinery. This full benchmark run is a new experiment, not a Studio replay."
+      ]
+    },
+    {
+      "id": "adopt",
+      "act": "6 · Adopt TEmBed",
+      "title": "Choose your first step with TEmBed.",
+      "subtitle": "Explore the evidence, run a benchmark, or contribute a method.",
+      "visual": "adopt",
+      "takeaway": "Start with a concrete task. Keep the configuration and evidence behind your choice.",
+      "seconds": 25,
+      "narration": [
+        "Choose your entry point: explore the saved workflow, run Studio locally for new experiments, or use TEmBed’s benchmark runner and interfaces directly. The project’s guides cover installation, configuration, and contribution.",
+        "TEmBed supplies reusable evaluation machinery. Studio helps you understand and explain what it reveals. Start with one concrete question, keep the evidence behind your choice, and expand your tests as your application needs grow."
+      ]
+    }
+  ],
+  "complete": [
+    {
+      "id": "decisions",
+      "act": "1 · The problem",
+      "title": "The data is there. Can we use it well?",
+      "subtitle": "Tables support decisions about products, customers, operations, and prices.",
+      "cards": [
+        [
+          "FIND",
+          "Where is the information?",
+          "Locate the dataset and fields that answer a question."
+        ],
+        [
+          "CONNECT",
+          "Are these the same thing?",
+          "Reconcile records whose descriptions differ."
+        ],
+        [
+          "PREDICT",
+          "What value should we expect?",
+          "Estimate an outcome from known attributes."
+        ]
+      ],
+      "takeaway": "The goal is a useful, checkable result from your data.",
+      "narration": [
+        "Organizations keep much of their information in tables: product catalogs, customer records, operational logs, and measurements. Having that information is only the beginning. Someone still needs to find it, connect records across sources, or use it to make a prediction.",
+        "AI methods can help with these jobs. But before relying on a method, we need to know whether it preserves the information the job depends on. A convincing-looking result can still be wrong in a way that matters.",
+        "TEmBed and TEmBed Studio help investigate that question. To see why both are useful, let’s start with what a model actually works with."
+      ],
+      "seconds": 43
+    },
+    {
+      "id": "representation",
+      "act": "1 · The problem",
+      "title": "A model works through a representation.",
+      "subtitle": "A representation puts data into a form that a method can compare or use.",
+      "visual": "representation",
+      "takeaway": "What reaches the method affects what it can recognize.",
+      "narration": [
+        "People read a table using its layout: column names tell us what values mean, and each row ties several facts together. A model needs those facts expressed in a form it can process. That form is a representation.",
+        "An embedding is one kind of representation: a list of numbers produced by a model. It can make related descriptions comparable even when their wording differs, or supply features for a prediction. Simpler approaches, such as ordinary numeric features or word matching, provide useful baselines for comparison.",
+        "A cell holds one value, a row describes one record, and a column collects one attribute. We can represent any of these, or a whole table. These views serve different jobs: finding a dataset and finding a particular record are different problems."
+      ],
+      "seconds": 54
+    },
+    {
+      "id": "tradeoffs",
+      "act": "1 · The problem",
+      "title": "Useful for one task may not mean useful for another.",
+      "subtitle": "Relevance, identity, relationships, and prediction ask different questions.",
+      "cards": [
+        [
+          "SEARCH",
+          "Related wording",
+          "Can the method find relevant content?"
+        ],
+        [
+          "MATCH",
+          "The same entity",
+          "Do two descriptions identify the same product?"
+        ],
+        [
+          "PREDICT",
+          "A useful estimate",
+          "Does the representation retain the signals needed for a number?"
+        ]
+      ],
+      "takeaway": "Choose the test from the application’s requirements.",
+      "narration": [
+        "For example, two product descriptions may sound almost identical while referring to different editions. A search system may reasonably rank them together. A system merging product catalogs must keep them apart.",
+        "Likewise, a representation that finds similar descriptions may not preserve the numeric distinctions needed to predict a price. And a table can contain all the familiar words while associating them with the wrong records.",
+        "So a strong score on one task cannot answer every question about a representation. We need tests that distinguish these capabilities, with a clear definition of what counts as correct. This is the problem TEmBed addresses."
+      ],
+      "seconds": 43
+    },
+    {
+      "id": "benchmark",
+      "act": "2 · The tools",
+      "title": "TEmBed makes those comparisons systematic.",
+      "subtitle": "TEmBed means Tabular Embedding Test Bed: a shared evaluation framework.",
+      "cards": [
+        [
+          "COMMON TASKS",
+          "Compare like with like",
+          "Use defined datasets, inputs, and evaluation procedures."
+        ],
+        [
+          "FOUR LEVELS",
+          "Cell · row · column · table",
+          "Test capabilities at the level an application needs."
+        ],
+        [
+          "MEASUREMENTS",
+          "Quality and resources",
+          "Study results alongside time and resource requirements."
+        ]
+      ],
+      "takeaway": "The benchmark’s study found no single model best across all tested tasks and levels.",
+      "narration": [
+        "TEmBed, the Tabular Embedding Test Bed, provides a common framework for evaluating methods across cells, rows, columns, and tables. It brings together datasets, task definitions, model interfaces, and measurements of quality and resource use.",
+        "This gives researchers and engineers a way to compare methods under defined conditions, and to test a new approach beyond the task it was originally designed for. The benchmark’s study found no single model that consistently performed best across all tested tasks and levels.",
+        "That finding changes the practical question. Instead of assuming one model will suit everything, we ask which capabilities our application needs, and what evidence supports a particular choice."
+      ],
+      "seconds": 45
+    },
+    {
+      "id": "library",
+      "act": "2 · Reuse the library",
+      "title": "Build on TEmBed’s evaluation machinery.",
+      "subtitle": "Reusable Python components and configuration connect your methods to shared tests.",
+      "visual": "library",
+      "takeaway": "Spend your effort on the method and the application question.",
+      "seconds": 65,
+      "narration": [
+        "TEmBed is also software you can build on. Its Python packages provide model interfaces, input preparation helpers, task implementations, dataset loaders, and evaluation utilities. Configuration connects those pieces into a benchmark experiment.",
+        "For a supported method and dataset, you can reuse the existing evaluation path. For a new method, implement the relevant interfaces and declare the tasks it supports. That gives you a common way to evaluate its capabilities without writing a separate evaluation program for every model.",
+        "You still choose a suitable protocol, prepare data and model dependencies, and inspect the results. TEmBed supplies the reusable machinery; the evidence comes from running it under those declared conditions."
+      ]
+    },
+    {
+      "id": "reuse",
+      "act": "2 · Reuse the library",
+      "title": "Studio shows that reuse in practice.",
+      "subtitle": "Follow a concrete path from table data to model input and evaluated results.",
+      "visual": "reuse",
+      "takeaway": "The same foundation supports a benchmark runner and an interactive workbench.",
+      "seconds": 65,
+      "narration": [
+        "Studio calls TEmBed’s existing row, column, and table serializers. These turn table content into the text used by its text-based methods. Opening model-input evidence makes that preparation visible, so you can check which headers and values reached the method.",
+        "Studio also uses reference retrieval metrics and BIRD annotations through its TEmBed integration. Its TARTE and native TabDPT workers call shared model adapters. These are concrete examples of library reuse, not just an association with the benchmark paper.",
+        "Studio adds the application experience: task composition, bounded candidate sets, interactive evidence views, comparisons, and portable traces. Its standalone value text and bounded search are Studio adaptations. The full benchmark and the interactive examples therefore have different evaluation protocols."
+      ]
+    },
+    {
+      "id": "studio",
+      "act": "2 · The tools",
+      "title": "Studio brings the investigation to your task.",
+      "subtitle": "An interactive workbench built on TEmBed’s evaluation machinery.",
+      "visual": "studio",
+      "takeaway": "TEmBed supplies the test bed. Studio makes a concrete experiment explorable.",
+      "narration": [
+        "A benchmark can reveal broad strengths and weaknesses. Applying those lessons still requires an experiment with a concrete question, suitable data, and a definition of success. TEmBed Studio makes that investigation interactive.",
+        "You can start from a use case, compare methods, open the source behind a result, and inspect the actual input a model received. You can also keep the configuration and evidence so that the experiment can be revisited.",
+        "The public page offers recorded examples to explore immediately. Local Studio can run new experiments and work with supported imported data. Let’s use one of those recorded examples to see what this makes possible."
+      ],
+      "seconds": 45
+    },
+    {
+      "id": "airline",
+      "act": "3 · One question",
+      "title": "Imagine an airline team building a data assistant.",
+      "subtitle": "An operations analyst needs to investigate a particular flight.",
+      "visual": "question",
+      "takeaway": "The situation is illustrative; the example uses a recorded public BIRD data slice.",
+      "narration": [
+        "Imagine you are on an airline’s data team. Your colleagues want an assistant that can answer questions from flight logs, so an operations analyst can investigate what happened without first locating every table and decoding every column name.",
+        "She asks: for the flight from Philadelphia to Harrisburg on August thirteenth, twenty eighteen, using the aircraft identified as N627AE, what were the scheduled and actual departure times? The aircraft identifier helps distinguish this flight from others on the same route.",
+        "Now we have a specific goal. The assistant must locate the relevant data and connect the right facts. We will investigate that retrieval work using a bounded, public flight-data example, rather than assume that plausible wording is enough."
+      ],
+      "seconds": 50
+    },
+    {
+      "id": "requirements",
+      "act": "3 · One question",
+      "title": "What would a correct answer require?",
+      "subtitle": "The date, aircraft, route, and departure times must belong to the same flight.",
+      "visual": "requirements",
+      "takeaway": "The relationships among values matter as much as the values themselves.",
+      "narration": [
+        "A useful answer needs more than a table containing the words in the question. It must identify the right flight record and distinguish scheduled departure from actual departure. A time taken from another flight would be a wrong answer, even if every individual value looked reasonable.",
+        "The stored data also uses column names and codes rather than the analyst’s exact phrasing. For example, origin and destination are separate fields. The system has to connect the question to those fields and their values.",
+        "This gives us a reason to break the work into smaller tasks. We can then ask where the process succeeds, where it struggles, and which representation each task needs."
+      ],
+      "seconds": 48
+    },
+    {
+      "id": "workflow",
+      "act": "4 · Follow the evidence",
+      "title": "A workflow connects the retrieval tasks.",
+      "subtitle": "The output of table discovery determines where the later tasks search.",
+      "visual": "workflow",
+      "takeaway": "Both downstream searches use the selected table. They do not depend on each other’s ranking.",
+      "narration": [
+        "First, discover a relevant table from the available collection. Then, within that table, find relevant columns and retrieve stored values with their source locations. Whole-table, column, and value representations support these different jobs.",
+        "The connection is concrete: the discovered table becomes the search scope for both later tasks. Column search and value search run within that table independently. The top-ranked column does not silently restrict the value search.",
+        "This is what we mean by a linked workflow. If table discovery chooses the wrong table, that choice can limit what the later tasks can recover. Showing the connection makes that dependency visible."
+      ],
+      "seconds": 43
+    },
+    {
+      "id": "methods",
+      "act": "4 · Follow the evidence",
+      "title": "Each task can use a different method.",
+      "subtitle": "A task is the job. A method is how that job is performed.",
+      "visual": "methods",
+      "takeaway": "A saved “recipe” specifies a method and its settings; a workflow connects tasks.",
+      "narration": [
+        "Once the tasks are clear, we can consider methods for performing them. In this recorded workflow, Granite handles table discovery and E5 handles column search. A baseline called TF-IDF, which compares words, handles value search. The workflow therefore combines different representation levels and different methods.",
+        "Studio selected these methods using separate development measurements for each task under a declared query-cost budget. Once the tasks are connected, their behavior still needs to be checked within the restricted search scope. The measurements are a starting point, not a promise of the best answer or an end-to-end response-time guarantee.",
+        "Saved traces use the word recipe for a method together with its preparation and settings. Comparing recipes tests alternatives for a job. Connecting jobs into a workflow is a separate idea. Here, both ideas are present."
+      ],
+      "seconds": 57
+    },
+    {
+      "id": "outcomes",
+      "act": "4 · Follow the evidence",
+      "title": "The intermediate results tell a more useful story.",
+      "subtitle": "Reference annotations are known targets used to evaluate the retrieved lists.",
+      "visual": "outcomes",
+      "takeaway": "A visible weakness tells you what to investigate next.",
+      "narration": [
+        "To assess the retrieval results, Studio compares them with reference annotations: known targets supplied with the data. These annotations cover only part of the analyst’s question, so they are checkpoints rather than a complete answer key.",
+        "In this example, the annotated table target is ranked first. The annotated column target appears third. The value search returns the aircraft identifier, but its annotated value target is missing from the returned list.",
+        "That combination is more informative than a single success label. It tells us which intermediate results deserve attention. A weak step becomes something we can inspect and test, instead of being hidden behind a plausible final response."
+      ],
+      "seconds": 46
+    },
+    {
+      "id": "inspection",
+      "act": "4 · Follow the evidence",
+      "title": "Open the result. Connect it back to the facts.",
+      "subtitle": "In Studio, selecting a ranked item opens its recorded source evidence.",
+      "visual": "source",
+      "takeaway": "Inspect both the original data and the input the method actually received.",
+      "narration": [
+        "Open the retrieved aircraft identifier, N627AE. Its source record connects that aircraft to the date and route in the question, and shows scheduled departure at 5:19 p.m. and actual departure at 5:22 p.m. Those times are read from the record; the retrieval metrics do not certify the complete answer.",
+        "There is another useful question: did the model actually receive the information we see in the table? Studio’s evidence view exposes the input sent to the method, including text preparation and any recorded truncation.",
+        "That helps distinguish a missing-input problem from a method’s response to the input. It also gives a colleague something concrete to inspect when reviewing why a result was accepted or questioned."
+      ],
+      "seconds": 49
+    },
+    {
+      "id": "change",
+      "act": "5 · Test what could go wrong",
+      "title": "Now suppose the data pipeline changes.",
+      "subtitle": "The same team needs to know whether the flight facts still mean the same thing.",
+      "visual": "change",
+      "takeaway": "This is a separate structural investigation of the same flight data.",
+      "narration": [
+        "Finding relevant data is one requirement. Preserving its meaning after a change is another. Suppose the airline team changes the software that moves and transforms its tables. The team now wants to test whether the representation notices when flight relationships are damaged.",
+        "Reordering whole rows leaves each flight’s facts together. Moving destination values between rows is different: the list of destinations stays the same, but some destinations now belong to different aircraft and departure times.",
+        "Studio lets us compare the original table with both changes using the same frozen records. This introduces a new test with a clear purpose: can the representation distinguish a harmless rearrangement from changed facts?"
+      ],
+      "seconds": 47
+    },
+    {
+      "id": "consequence",
+      "act": "5 · Test what could go wrong",
+      "title": "A familiar-looking table can give a different answer.",
+      "subtitle": "The recorded Philadelphia-to-Harrisburg flight count changes after the destination shuffle.",
+      "visual": "consequence",
+      "takeaway": "Finding similar content and preserving relationships require separate evidence.",
+      "narration": [
+        "The consequence is visible in the data: the count of Philadelphia-to-Harrisburg flights changes from six to four. Every column still has the same collection of values. What changed was which values belong together.",
+        "A direct comparison of the records verifies the relational change. In this test, MiniLM scores the damaged table closer to the original than the harmless reorder. TARTE, a model designed for structured tables, passes the comparison, but the similarity difference supporting that pass is very small.",
+        "So we inspect the size of the difference as well as the pass label. The practical lesson is that success at finding related content does not establish that a representation protects the relationships the application depends on."
+      ],
+      "seconds": 50
+    },
+    {
+      "id": "comparison",
+      "act": "6 · Make a defensible choice",
+      "title": "A revealing example is a starting point.",
+      "subtitle": "Compare methods across fixed cases before drawing a broader conclusion.",
+      "visual": "comparison",
+      "takeaway": "Use the result to justify the next experiment and the conditions of a choice.",
+      "narration": [
+        "The flight example has shown us what to inspect. Choosing a method for a wider workload needs more evidence. Studio can compare methods on the same fixed cases, while keeping quality, coverage, failures, and measured costs visible.",
+        "The published airline report compares four methods on eight table-discovery questions. Its quality score rewards retrieving annotated tables high in the results. These are observations about a bounded comparison, not a universal winner. Measured query cost is also different from the total time needed to run the application.",
+        "For the team, the useful outcome is a reasoned next step: keep a promising method, examine its failures, and verify the choice on separate cases that reflect the intended workload."
+      ],
+      "seconds": 49
+    },
+    {
+      "id": "breadth",
+      "act": "6 · Make a defensible choice",
+      "title": "The same discipline applies beyond flight logs.",
+      "subtitle": "The application changes; the need to define and inspect correctness remains.",
+      "cards": [
+        [
+          "RECONCILE CATALOGS",
+          "Same product or publication?",
+          "Inspect identity judgments. Similar wording alone does not establish a match."
+        ],
+        [
+          "ESTIMATE A VALUE",
+          "How accurate are the predictions?",
+          "Compare pipelines on held-out records with observed outcomes."
+        ]
+      ],
+      "takeaway": "These are alternative use cases, not automatic stages of one larger workflow.",
+      "narration": [
+        "If your problem is reconciling product catalogs or publication records, the central question is identity: do two descriptions refer to the same entity? Studio lets you compare ranked candidates with known matches, known nonmatches, and pairs that remain unjudged.",
+        "If your problem is estimating a price or a measured quantity, the evidence changes. You compare prediction pipelines on records excluded from fitting, and inspect errors against observed outcomes. Editing an input creates a what-if prediction whose true outcome is unknown.",
+        "These examples compare methods within one task. They demonstrate the breadth of the workbench, while the flight example demonstrates linked retrieval tasks. The current Studio does not automatically chain every task family together."
+      ],
+      "seconds": 48
+    },
+    {
+      "id": "resolution",
+      "act": "6 · Make a defensible choice",
+      "title": "Keep the reasoning behind the choice.",
+      "subtitle": "A useful decision connects requirements, observed behavior, and repeatable evidence.",
+      "visual": "resolution",
+      "takeaway": "Start with the public flight example. Bring your own supported data to local Studio.",
+      "narration": [
+        "Return to the airline team’s original goal. It needs a way to decide whether its methods support the answers colleagues will rely on. The investigation has made the retrieval steps, the weak result, the source facts, and the structural risk visible. The team can discuss specific tradeoffs and repeat its checks when the data or methods change.",
+        "TEmBed provides the shared evaluation foundation and evidence about capabilities across tasks. Studio lets you turn an application question into an experiment you can explore, explain, and keep. You can export traces or supported portable bundles and repeat checks with their recorded prerequisites.",
+        "Start by exploring the saved flight workflow on the public page. For new questions and supported imports, run Studio locally. The aim is a choice you can explain: what information the task needs, how the method behaved, and what evidence still needs to be collected."
+      ],
+      "seconds": 62
+    },
+    {
+      "id": "integrate",
+      "act": "6 · Adopt TEmBed",
+      "title": "Start with one task, one dataset, one method.",
+      "subtitle": "A real run configuration connects your question to the existing benchmark runner.",
+      "visual": "integrate",
+      "takeaway": "Change the configuration to compare another supported method under the same task.",
+      "seconds": 65,
+      "narration": [
+        "A practical first adoption step is to run one existing method on one supported task and dataset. The example here evaluates a sentence-transformer on Amazon–Google record retrieval. Save the YAML under configs/runs after completing the benchmark setup and preparing the dataset, then run the named configuration.",
+        "TEmBed resolves the approach and task configuration, loads the data, runs the task, and writes the results and resolved configuration. The run uses the full selected benchmark dataset; it is not a replay of Studio’s small example.",
+        "If you are developing a new model, follow the approach template and implement the interfaces for its capabilities. A row embedding component, for example, sets up the model and returns an embedding matrix for the input rows. Register it in an approach configuration, then select it in a run configuration."
+      ]
+    },
+    {
+      "id": "adopt",
+      "act": "6 · Adopt TEmBed",
+      "title": "Choose your first step with TEmBed.",
+      "subtitle": "Explore the evidence, run a benchmark, or contribute a method.",
+      "visual": "adopt",
+      "takeaway": "Start with a concrete task. Keep the configuration and evidence behind your choice.",
+      "seconds": 50,
+      "narration": [
+        "If you want to understand a result first, follow the saved flight workflow in Studio. Run Studio locally when you are ready to try supported imports or new experiments.",
+        "If you want to evaluate a model, start from the TEmBed repository, select its required environment, prepare a supported dataset, and run a small configuration in scope. If you want to contribute a method, use the documented interfaces and approach template.",
+        "These are complementary entry points into the same project. TEmBed gives you reusable components and shared evaluation procedures. Studio helps you explore what those procedures reveal, explain the tradeoffs to colleagues, and decide which experiment to run next."
+      ]
+    }
+  ]
+}
