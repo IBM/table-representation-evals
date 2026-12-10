@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0",
+  "use_cases": [
+    {
+      "id": "find-tables",
+      "title": "Find tables for a question",
+      "description": "Discover tables that contain information needed to answer a question.",
+      "task_id": "analytics",
+      "operation": "search",
+      "level": "table",
+      "support": "interactive",
+      "required_inputs": ["A collection of tables", "Questions or search phrases"],
+      "label_requirement": "Relevant table IDs for held-out questions.",
+      "limitations": ["Retrieving a table does not prove that an answer can be computed from it."]
+    },
+    {
+      "id": "find-fields-values",
+      "title": "Find fields and values",
+      "description": "Find a relevant table, then inspect the columns and values that ground a question.",
+      "task_id": "analytics",
+      "operation": "search",
+      "level": "workflow",
+      "support": "interactive",
+      "required_inputs": ["A collection of tables", "Questions and phrases to ground"],
+      "label_requirement": "Relevant tables, columns, and values, with coverage recorded at each stage.",
+      "limitations": ["Partial stage annotations cannot establish complete end-to-end correctness."]
+    },
+    {
+      "id": "match-records",
+      "title": "Find corresponding records",
+      "description": "Retrieve candidate records across sources and distinguish identity from similarity.",
+      "task_id": "record-retrieval",
+      "operation": "search",
+      "level": "row",
+      "support": "interactive",
+      "required_inputs": ["Records with stable source-local IDs", "Source provenance and comparable attributes"],
+      "label_requirement": "Judged record pairs for the intended relation, with unknown pairs kept unknown.",
+      "limitations": ["Candidate retrieval does not validate automatic merging.", "Identity labels do not judge substitutes or general similarity."]
+    },
+    {
+      "id": "preserve-relationships",
+      "title": "Check whether relationships survive",
+      "description": "Compare a table with controlled transformations and inspect exact relationship witnesses.",
+      "task_id": "analytics",
+      "operation": "compare",
+      "level": "table",
+      "support": "interactive",
+      "required_inputs": ["A table", "A declared transformation and optional count witness"],
+      "label_requirement": "The declared transformation and executable witness define the comparison.",
+      "limitations": ["One unchanged count does not establish that all relationships are preserved."]
+    },
+    {
+      "id": "predict-number",
+      "title": "Predict a numeric outcome",
+      "description": "Compare fitted prediction pipelines while keeping the observed target out of their inputs.",
+      "task_id": "regression",
+      "operation": "predict",
+      "level": "row",
+      "support": "interactive",
+      "required_inputs": ["Feature records", "A numeric target", "Separate training, development, and test partitions"],
+      "label_requirement": "Observed targets for a declared held-out partition.",
+      "limitations": ["An edited record has no observed counterfactual target.", "A fitted pipeline is specific to its dataset and split."]
+    },
+    {
+      "id": "enrich-table",
+      "title": "Find columns for enrichment",
+      "description": "Find candidate columns whose information could help enrich another table.",
+      "task_id": "column-similarity",
+      "operation": "search",
+      "level": "column",
+      "support": "upstream_only",
+      "required_inputs": ["A query column", "Candidate tables or columns", "A definition of useful enrichment"],
+      "label_requirement": "Judged column relationships appropriate to the intended enrichment.",
+      "limitations": ["Upstream task support is not an installed interactive Studio task.", "Column similarity does not establish join correctness."]
+    }
+  ]
+}

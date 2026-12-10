@@ -1,0 +1,99 @@
+name: Publish static Studio demo
+
+on:
+  push:
+    tags:
+      - 'studio-demo-*'
+  workflow_dispatch:
+    inputs:
+      snapshot_url:
+        description: HTTPS URL of the reviewed static-demo ZIP (for example a release asset)
+        required: true
+        type: string
+      snapshot_sha256:
+        description: SHA-256 of the reviewed ZIP
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: studio/.node-version
+          cache: npm
+          cache-dependency-path: studio/ui/package-lock.json
+      - name: Fetch the reviewed evidence archive
+        id: snapshot
+        env:
+          SNAPSHOT_URL: ${{ inputs.snapshot_url }}
+          SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              snapshot = json.loads(Path('studio/ui/static-publication.json').read_text())
+              url, digest = snapshot['url'], snapshot['sha256']
+          else:
+              url, digest = os.environ['SNAPSHOT_URL'], os.environ['SNAPSHOT_SHA256']
+          if not re.fullmatch(r'[0-9a-f]{64}', digest):
+              raise SystemExit('A lowercase SHA-256 is required.')
+          parsed = urllib.parse.urlparse(url)
+          if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password:
+              raise SystemExit('A public HTTPS snapshot URL without credentials is required.')
+          with urllib.request.urlopen(url, timeout=60) as response:
+              if urllib.parse.urlparse(response.url).scheme != 'https':
+                  raise SystemExit('Snapshot redirects must use HTTPS.')
+              content = response.read(256 * 1024 * 1024 + 1)
+          if len(content) > 256 * 1024 * 1024:
+              raise SystemExit('Snapshot exceeds 256 MiB.')
+          Path('snapshot.zip').write_bytes(content)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'sha256={digest}\n')
+          PY
+      - name: Verify archive, complete traces, and input evidence
+        env:
+          SNAPSHOT_SHA256: ${{ steps.snapshot.outputs.sha256 }}
+        run: python3 studio/scripts/static_demo.py unpack snapshot.zip --sha256 "$SNAPSHOT_SHA256" --output studio/artifacts/static-demo
+      - name: Test and build the static site
+        env:
+          VITE_STUDIO_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/studio
+        run: |
+          python3 -m unittest discover -s studio/tests -p test_static_demo.py
+          npm ci --prefix studio/ui
+          npm test --prefix studio/ui
+          npm run build:static --prefix studio/ui
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: studio/ui/dist-static
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the reviewed static site
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

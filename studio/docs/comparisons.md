@@ -1,0 +1,31 @@
+# Bounded comparisons
+
+A comparison uses the same selected cases for every recipe and variant. Start with a small development suite, inspect its evidence, and use separate evaluation cases to check the choice. Selecting a recipe from evaluation results makes those results exploratory for that choice.
+
+`POST /api/experiments/preview` accepts a `BatchRequest`: scenario, operation, representation level, recipe IDs, split, case limit, variants, seed, objective, and a per-cell deadline. It returns the exact case IDs, eligibility, matrix size, and a content identifier. `POST /api/experiments?expected_preview_id=...` accepts the same body and rejects a changed review. Poll `GET /api/experiments/{id}` or cancel with `POST /api/experiments/{id}/cancel`. Export the report through `GET /api/experiments/{id}/export`.
+
+The limits are 32 cases, six recipes, four variants, and 128 cells per comparison. One comparison executes at a time; two more may queue. Cancellation and deadlines are cooperative while a bounded worker call finishes. Pending and interrupted cells remain in the report.
+
+Variants may change serialization, candidate scope, or cutoff. Structural comparison also supports a declared transformation and column. Each variant is reported as a separate protocol. A candidate-scope change does not establish a model improvement under an unchanged protocol.
+
+Record retrieval retains supplied development/test pair splits and excludes guided example query IDs from scored suites. Unknown pairs remain unknown. Analytics uses annotated queries for the requested level and split. Exploration uses source records or prepared text examples and withholds label-based quality. Structural comparison uses its executable transformation oracle. Prediction suites use the prepared held-out rows; development inference is not exposed by the interactive predictor.
+
+The report retains every planned cell: completed, unavailable, unsupported, failed, timed out, or cancelled. Completed-case quality uses an explicit scored denominator. A failed regression prediction is never assigned zero error. An observed best result is shown only when every planned cell in that variant completed with a comparable metric. This is a statement about the selected suite, not a recommendation for another workload.
+
+Paired wins and losses use the common scored cases, list excluded cases, and retain run IDs for input and ranking inspection. Descriptive slices show missing attributes, input length, and source where available. Confidence intervals are unavailable until an independent sampling unit has been established; correlated rows are not silently treated as independent observations.
+
+Retrieval costs separate query encoding/search from index lookup or construction. The first query and subsequent-query median are distinct; detailed cache state is retained in run traces. Run wall time includes validation and execution. Training costs and peak memory are not measured by the comparison runner. Timings depend on hardware, process state, and cached artifacts.
+
+The exported report contains the experiment contract, fixed cases, statuses, provenance, protocol, and limitations. Individual run bundles provide the portable execution and reproduction path. Original benchmark result imports retain their own protocol and cannot be assumed equivalent to Studio measurements.
+
+## Controlled generated variants
+
+[Constructed examples](generated-examples.md) add a one-factor comparison through the same runner and report. `POST /api/generation/robustness/preview` accepts a baseline `scenario_id`, `recipe_ids`, `split` (`development` or `evaluation`), `limit`, `k`, `serialization`, and one to three `variants`. Each variant specifies a `control` (`missing_brand_rate`, `format_variation`, `typo_rate`, or `label_policy`) and its `value`; the label policy control accepts only `"invalidates"`. Start with `POST /api/generation/robustness/start`, body `{spec, expected_preview_id}`. Poll, cancel, inspect and export the returned normal comparison ID through `/api/experiments`.
+
+The review fixes baseline cases before outcomes are available. Each preserving variant changes one control while retaining latent entity membership, source IDs, partitions, query values, recipe, serialization, candidate protocol and cutoff. Every variant has its own frozen data/annotation/model identities. A changed family, missing case, confounded control change or changed reviewed artifact is rejected. The 128-cell bound includes baseline and all variants.
+
+Reports expose `plan.variant_protocols` and `robustness_pairs`. Each paired row identifies its intervention and label policy, planned/shared/excluded cases, unmatched count, failure statuses and mean quality change (variant minus baseline). Deliberately unmatched queries are retained and unscored. Identity-breaking variants force exploration and suppress quality and quality deltas. The latent entity is the pairing unit; statistical independence is not established because near-match groups share attributes and variants reuse entities. No confidence interval or transfer to real workloads is inferred.
+
+The underlying `BatchRequest` marks these jobs with `robustness: true`, optional `fixed_case_ids`, and per-variant `scenario_id`. Those fields are restricted to compatible constructed families; they cannot combine real and synthetic evidence into a shared aggregate. Ordinary comparisons also retain origin, label origin and any generation lineage in their saved plan and recent-history metadata.
+
+Controlled robustness requires an identity-evaluation goal. The preview/start specification retains `evaluation_mode`; exploration is rejected before generating variants. Saved exploration scenarios cannot become scored baselines or label-preserving variants through direct batch requests. In the workspace, an exploration plan does not offer the controlled identity comparison action or scored split choices; return to the planner and review the correctness goal first. Ordinary `BatchRequest` also retains `evaluation_mode`; scored search/prediction splits are rejected for exploration requests and saved exploration scenarios. Exact structural witnesses remain independently available. An existing scored case retains its recorded development/evaluation split when opening a new comparison.

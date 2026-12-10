@@ -1,0 +1,12 @@
+# Save as configs/runs/studio_first_run.yaml in a prepared TEmBed checkout.
+benchmark_output_dir: studio_first_run
+approaches:
+  - name: sentence_transformer
+    params:
+      embedding_model: all-MiniLM-L6-v2
+    tasks: [row_similarity_search]
+    task_datasets:
+      row_similarity_search: [Amazon-Google]
+    task_params:
+      row_similarity_search:
+        top_k: 10

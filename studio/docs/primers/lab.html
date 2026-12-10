@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Start with the table · TEmBed Studio</title>
+  <style>
+    :root {color-scheme:light; --ink:#192e31; --muted:#526367; --paper:#f6f5ef; --white:#fff;
+      --line:#d7dfda; --teal:#12665b; --pale:#e0f0e9; --amber:#fff0c8; --purple:#61529a;}
+    * {box-sizing:border-box} html {scroll-behavior:smooth; scroll-padding-top:20px}
+    body {margin:0; background:var(--paper); color:var(--ink); font:16px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    a {color:var(--teal); text-underline-offset:3px} a:hover {text-decoration-thickness:2px}
+    button, select {font:inherit; color:inherit} button {cursor:pointer; min-height:44px; border:1px solid var(--line); border-radius:8px; background:white; padding:9px 15px}
+    button:hover {border-color:var(--teal)} button[aria-pressed="true"], button.primary {background:var(--teal); color:white; border-color:var(--teal)}
+    select {min-height:44px; max-width:100%; border:1px solid #859b94; border-radius:7px; padding:8px 10px; background:white}
+    :focus-visible {outline:3px solid #9c4f00; outline-offset:4px} [hidden] {display:none!important}
+    .skip {position:absolute; top:-80px; left:16px; padding:12px; background:white; z-index:3} .skip:focus {top:8px}
+    .wrap {width:min(1110px,calc(100% - 64px)); margin:auto}
+    header {border-bottom:1px solid var(--line); padding:22px 0}
+    .mast {display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; align-items:center}
+    .wordmark {font-weight:750; letter-spacing:-.4px; font-size:19px} .mark {display:inline-grid; grid-template-columns:repeat(2,6px); gap:3px; margin-right:9px} .mark i {width:6px; height:6px; background:var(--teal)}
+    .eyebrow {font-size:12px; font-weight:750; text-transform:uppercase; letter-spacing:1.8px; color:var(--teal)}
+    .tag {font-size:12px; font-weight:650; border:1px solid var(--line); border-radius:30px; padding:5px 11px; background:#fff9}
+    .hero {padding:56px 0 35px} h1 {font-family:Georgia,serif; font-weight:400; font-size:clamp(40px,6.2vw,69px); letter-spacing:-2.7px; line-height:1.07; margin:14px 0 22px}
+    .hero p {font-size:19px; max-width:710px; color:var(--muted); margin:0 0 20px}
+    .hero .note {font-size:14px; max-width:780px}
+    .lesson-nav {display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:8px 0 42px}
+    .lesson-nav a {text-decoration:none; padding:16px; border:1px solid var(--line); border-radius:10px; background:white; color:var(--ink)}
+    .lesson-nav a:hover {border-color:var(--teal)} .lesson-nav span {display:block; color:var(--teal); font-size:12px; margin-bottom:4px; font-weight:700}
+    section.lesson {margin:0 0 28px; padding:30px; background:white; border:1px solid var(--line); border-radius:15px; box-shadow:0 3px 12px #193a2b04}
+    h2 {font-family:Georgia,serif; font-weight:400; font-size:32px; line-height:1.2; letter-spacing:-.7px; margin:8px 0 14px}
+    h3 {font-size:16px; margin:0 0 12px} p {margin:0 0 16px} .intro {max-width:790px; color:var(--muted)}
+    .grid {display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:24px; margin-top:22px}
+    .panel {border:1px solid var(--line); border-radius:10px; padding:19px; min-width:0; background:#fafbf8}
+    .panel.plain {background:white} .controls {display:flex; flex-wrap:wrap; gap:8px; margin:15px 0}
+    .table-wrap {overflow-x:auto; border:1px solid var(--line); border-radius:8px; background:white}
+    table {border-collapse:collapse; width:100%; font-size:14px} th,td {text-align:left; padding:10px 12px; border-bottom:1px solid #e5e9e5; white-space:nowrap}
+    th {font-weight:650; background:#f1f4f0; color:#41544d} tbody tr:last-child td {border-bottom:0}
+    caption {text-align:left; font-size:12px; color:var(--muted); padding:10px 12px; background:white}
+    td.selected, th.selected {background:var(--pale); box-shadow:inset 0 -2px var(--teal)}
+    td.changed {background:var(--amber); box-shadow:inset 0 -2px #946200}
+    .small {font-size:13px; color:var(--muted)} .label {display:block; font-size:13px; font-weight:700; margin:0 0 6px}
+    .vector {display:flex; gap:8px; align-items:center; margin:15px 0; font:18px ui-monospace,monospace}
+    .vector span {padding:9px 12px; border:1px solid #b9d4ca; border-radius:6px; background:var(--pale)}
+    .pipeline {border-top:1px solid var(--line); margin:18px 0 0; padding:13px 0 0; font-size:13px; color:var(--muted)}
+    .takeaway {padding:14px 17px; background:var(--pale); border-left:3px solid var(--teal); margin:20px 0 14px; border-radius:0 7px 7px 0}
+    details {border-top:1px solid var(--line); padding-top:13px; margin-top:18px; font-size:14px}
+    summary {cursor:pointer; min-height:36px; color:var(--teal); font-weight:650} details p {margin:10px 0 0}
+    .next {display:flex; flex-wrap:wrap; gap:12px 24px; font-size:13px; margin-top:17px}
+    .stats {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:20px 0 0}
+    .stat {border:1px solid var(--line); border-radius:9px; padding:13px 15px; background:#fafbf8}
+    .stat span {display:block; font-size:12px; color:var(--muted)} .stat strong {display:block; font-size:22px; line-height:1.4; margin-top:4px}
+    .stat .word {font-size:16px} .query {display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:17px 0}
+    .fact {border:1px dashed #b4c9bf; padding:14px; border-radius:8px; margin-top:13px}
+    .meter {display:grid; grid-template-columns:18px minmax(20px,1fr) 65px; gap:10px; align-items:center; font-size:13px; margin:9px 0}
+    .track {height:13px; border-radius:3px; background:#e7ebe6} .fill {height:13px; border-radius:3px; background:var(--teal)} .fill.b {background:var(--purple)}
+    .metric {display:flex; flex-wrap:wrap; gap:20px; margin-top:14px} .metric strong {font-size:25px; display:block; line-height:1.3} .metric span {font-size:12px; color:var(--muted)}
+    footer {padding:12px 0 44px; color:var(--muted); font-size:13px}
+    @media(max-width:780px) {.grid{grid-template-columns:1fr}.lesson-nav{grid-template-columns:repeat(2,1fr)}.wrap{width:calc(100% - 32px)}section.lesson{padding:23px}.hero{padding-top:35px}.hero p{font-size:17px}}
+    @media(max-width:420px) {.wrap{width:calc(100% - 24px)}section.lesson{padding:17px}h1{letter-spacing:-1.5px}h2{font-size:27px}.stats{grid-template-columns:1fr}.panel{padding:13px}th,td{padding:9px}.lesson-nav a{padding:12px}.vector{gap:5px}.vector span{padding:8px}button{padding:8px 11px}.hero .note{font-size:13px}}
+    @media(prefers-reduced-motion:reduce) {html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+    @media print {body{background:white}.wrap{width:100%}.lesson-nav,.controls{display:none}section.lesson{break-inside:avoid;box-shadow:none}details{display:block}}
+  </style>
+</head>
+<body>
+<a class="skip" href="#representations">Skip to the learning lab</a>
+<header><div class="wrap mast"><div class="wordmark"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>TEmBed Studio</div><span class="tag">LEARNING LAB · OFFLINE</span></div></header>
+<main class="wrap">
+  <div class="hero">
+    <div class="eyebrow">A primer in four small experiments</div>
+    <h1>Start with the table.</h1>
+    <p>What should a representation remember? Explore the difference between meaning, relationships, identity, and prediction—one familiar example at a time.</p>
+    <p class="note"><strong>Synthetic examples, real calculations.</strong> This learning lab uses invented records and illustrative predictions. It runs no models and reports no benchmark results.</p>
+  </div>
+  <nav class="lesson-nav" aria-label="Choose a lesson">
+    <a href="#representations"><span>01 · REPRESENT</span>A table becomes numbers</a>
+    <a href="#relationships"><span>02 · CHANGE</span>Keep the facts together</a>
+    <a href="#identity"><span>03 · COMPARE</span>Similar or the same?</a>
+    <a href="#prediction"><span>04 · EVALUATE</span>One win, a bigger picture</a>
+  </nav>
+  <noscript><p class="takeaway">Enable JavaScript for the interactions, or read the <a href="README.md">text primers</a>, which include every learning objective and takeaway.</p></noscript>
+
+  <section class="lesson" id="representations" aria-labelledby="representations-title">
+    <div class="eyebrow">01 · What are we representing?</div>
+    <h2 id="representations-title">A table. Four points of view.</h2>
+    <p class="intro">An embedding is a learned list of numbers for a table or part of a table. Choose the object first: the question you can ask depends on what that object represents.</p>
+    <div class="controls" role="group" aria-label="Representation level">
+      <button data-level="cell" aria-pressed="false">Cell</button><button data-level="row" aria-pressed="true">Row</button><button data-level="column" aria-pressed="false">Column</button><button data-level="table" aria-pressed="false">Table</button>
+    </div>
+    <div class="grid">
+      <div class="table-wrap"><table id="level-table"><caption>Synthetic orders · the selected part is shaded and described alongside</caption><thead><tr><th scope="col">Customer</th><th scope="col">Item</th><th scope="col">Quantity</th></tr></thead><tbody></tbody></table></div>
+      <div class="panel" aria-live="polite" aria-atomic="true">
+        <h3 id="level-title">A row: one order</h3><p id="level-description"></p>
+        <div class="label">Schematic vector · illustrative numbers</div>
+        <div class="vector" aria-label="Illustrative vector: 0.2, negative 0.4, 0.7"><span>0.2</span><span>−0.4</span><span>0.7</span><span aria-hidden="true">…</span></div>
+        <p class="small">These numbers are drawn for teaching. No encoder produced them, and their positions have no assigned meaning.</p>
+      </div>
+    </div>
+    <p class="pipeline">Source table → selected input and context → encoder → numerical representation → a declared comparison or prediction task</p>
+    <div class="takeaway"><strong>Keep this idea:</strong> a representation is useful for a task when it retains the information that task needs.</div>
+    <details><summary>Go deeper · what does the model actually see?</summary><p>A row or cell embedding can include surrounding context. Sampling, headers, serialization, and token limits affect the input. The production Studio trace must expose actual model-visible content, not just the full table preview. Vectors from different models or levels are not automatically comparable.</p></details>
+    <div class="next"><a href="01-representations.md">Read the text primer</a><a href="../../scenarios/README.md">Choose a scenario</a></div>
+  </section>
+
+  <section class="lesson" id="relationships" aria-labelledby="relationships-title">
+    <div class="eyebrow">02 · What changed?</div>
+    <h2 id="relationships-title">Same values. Different facts.</h2>
+    <p class="intro">Moving a whole row keeps its facts together. Moving only the item values can change who ordered what. Try both, then inspect a simple count.</p>
+    <div class="controls" role="group" aria-label="Table transformation">
+      <button data-transform="original" aria-pressed="true">Original</button><button data-transform="rows" aria-pressed="false">Reorder rows</button><button data-transform="columns" aria-pressed="false">Reorder columns</button><button data-transform="shuffle" aria-pressed="false">Move item values</button>
+    </div>
+    <div class="grid">
+      <div class="table-wrap"><table id="before-table"><caption>Before · four original orders</caption><thead></thead><tbody></tbody></table></div>
+      <div class="table-wrap"><table id="after-table"><caption>After · changed values are shaded and described below</caption><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="query"><label for="customer">Count lamp orders for</label><select id="customer"><option>Ben</option><option>Asha</option><option>Cora</option></select></div>
+    <div class="stats" aria-live="polite" aria-atomic="true">
+      <div class="stat"><span>Lamp-order count · before → after</span><strong id="count-result"></strong></div>
+      <div class="stat"><span>Whole records, ignoring display order</span><strong class="word" id="relation-result"></strong></div>
+      <div class="stat"><span>Values within each named column</span><strong class="word" id="marginal-result"></strong></div>
+    </div>
+    <p id="change-description" class="small" style="margin-top:13px" aria-live="polite"></p>
+    <div class="takeaway" id="structure-takeaway" aria-live="polite"></div>
+    <details><summary>Go deeper · a query is a witness, not a proof of equality</summary><p>The example compares exact records, including duplicates, and separately counts matching rows. An equal answer to one query does not prove equal tables: select Asha after moving item values to see this. No model score is computed. In a model experiment, freeze the input sample before transforming it, inspect token coverage, reject unchanged negative variants, and report triplet margins separately from exact equality.</p></details>
+    <div class="next"><a href="02-structure.md">Read the text primer</a><a href="../../scenarios/grounded-analytics/brief.md">Continue: Find the right data</a></div>
+  </section>
+
+  <section class="lesson" id="identity" aria-labelledby="identity-title">
+    <div class="eyebrow">03 · What counts as a match?</div>
+    <h2 id="identity-title">Similar is not always the same.</h2>
+    <p class="intro">Two listings can use different words for the same product. Two similar listings can describe different variants. Compare the attributes before revealing the teaching example's label.</p>
+    <label class="label" for="candidate">Compare a candidate listing</label>
+    <select id="candidate"><option value="variant">Same series, different capacity</option><option value="match">Different wording, same variant</option><option value="unknown">Capacity missing</option></select>
+    <div class="grid">
+      <div class="panel"><div class="eyebrow">Selected product · invented</div><h3 style="margin-top:10px">ArcSound Mini 2, 32 GB, black</h3><p class="small">A portable music player. The identity task distinguishes capacity and finish variants.</p></div>
+      <div class="panel"><div class="eyebrow">Candidate listing · invented</div><h3 id="candidate-title" style="margin-top:10px"></h3><p class="small" id="candidate-summary"></p></div>
+    </div>
+    <div class="table-wrap" style="margin-top:20px"><table id="product-table"><caption>Attribute evidence · missing information stays unknown</caption><thead><tr><th scope="col">Attribute</th><th scope="col">Selected</th><th scope="col">Candidate</th></tr></thead><tbody></tbody></table></div>
+    <div class="controls"><button class="primary" id="reveal-identity" aria-controls="identity-answer" aria-expanded="false">Reveal example label</button></div>
+    <div class="fact" id="identity-answer" hidden aria-live="polite"></div>
+    <div class="takeaway"><strong>Keep this idea:</strong> retrieval suggests what to inspect. Identity needs evidence. A similarity score is not automatically a probability of a match.</div>
+    <details><summary>Go deeper · unknown labels and candidate scope</summary><p>No similarity ranking is computed here. The research scenario will show actual ranks, original pair labels, and candidate scope. An unannotated pair is not a proven nonmatch. A cross-retailer filter changes the candidate universe and must be recorded before comparing metrics. Exact product identifiers are useful controls when they actually exist.</p></details>
+    <div class="next"><a href="03-similarity-and-identity.md">Read the text primer</a><a href="../../scenarios/catalog-matching/brief.md">Continue: Match the same product</a></div>
+  </section>
+
+  <section class="lesson" id="prediction" aria-labelledby="prediction-title">
+    <div class="eyebrow">04 · What does a good prediction mean?</div>
+    <h2 id="prediction-title">One win. A bigger picture.</h2>
+    <p class="intro">A method can be exact on one record and less accurate overall. These four invented target values and predictions make the difference visible. A and B are illustrative pipelines, not benchmark models.</p>
+    <label class="label" for="prediction-row">Inspect an illustrative held-out record</label>
+    <select id="prediction-row"><option value="0">Record 1</option><option value="1">Record 2</option><option value="2">Record 3</option><option value="3">Record 4</option></select>
+    <div class="grid">
+      <div class="panel">
+        <h3>Look at one record</h3><p class="small">Target scale: illustrative dollars. The target is hidden from inference and revealed only for evaluation.</p>
+        <div class="table-wrap"><table><caption>Illustrative predictions for the selected record</caption><thead><tr><th scope="col">Pipeline</th><th scope="col">Prediction</th><th scope="col">Absolute error</th></tr></thead><tbody><tr><th scope="row">A</th><td id="prediction-a"></td><td id="error-a">Hidden</td></tr><tr><th scope="row">B</th><td id="prediction-b"></td><td id="error-b">Hidden</td></tr></tbody></table></div>
+        <div class="controls"><button id="reveal-target" aria-controls="target-answer" aria-expanded="false">Reveal observed target</button></div><p id="target-answer" hidden aria-live="polite"></p>
+      </div>
+      <div class="panel plain">
+        <h3>Look across all four records</h3><p class="small">RMSE: square errors, average them, then take the square root. Lower is better on this declared set.</p>
+        <div class="metric"><div><span>Pipeline A · RMSE</span><strong id="rmse-a"></strong></div><div><span>Pipeline B · RMSE</span><strong id="rmse-b"></strong></div></div>
+        <p class="label" style="margin-top:20px">Absolute error on the selected record</p>
+        <div id="error-bars" hidden><div class="meter"><strong>A</strong><div class="track"><div class="fill" id="bar-a"></div></div><span id="bar-a-label"></span></div><div class="meter"><strong>B</strong><div class="track"><div class="fill b" id="bar-b"></div></div><span id="bar-b-label"></span></div></div>
+        <p class="small" id="bars-prompt">Reveal the observed target to inspect this record's errors.</p>
+      </div>
+    </div>
+    <div class="takeaway" id="prediction-takeaway" aria-live="polite">Compare a single example with the complete evaluation set before choosing a pipeline.</div>
+    <details><summary>Go deeper · splits, targets, and what-if edits</summary><p>These numbers demonstrate arithmetic only: actuals [100, 200, 300, 400], A [100, 150, 250, 350], B [110, 210, 290, 390]. Real comparisons require frozen train/dev/test splits, training-only preprocessing, target isolation, and fitted artifact provenance. An edited record has no observed target, so its error is unknown. Native predictor accuracy is not evidence that its extracted embeddings are better.</p></details>
+    <div class="next"><a href="04-prediction-and-evaluation.md">Read the text primer</a><a href="../../scenarios/prediction-readiness/brief.md">Continue: Predict a value</a></div>
+  </section>
+</main>
+<footer class="wrap"><p>TEmBed Studio · Learn the concepts, then inspect the evidence.<br><a href="README.md">Primer collection</a> · <a href="../../scenarios/README.md">Three scenario briefs</a> · <a href="../getting-started.md">Getting started with Studio</a></p><p>This standalone educational lab is implemented. The shared Studio application connects prepared datasets, measured comparisons, and inspectable evidence.</p></footer>
+<script>
+  "use strict";
+  const orders = [
+    {id:"o1", Customer:"Asha", Item:"lamp", Quantity:1},
+    {id:"o2", Customer:"Ben", Item:"chair", Quantity:2},
+    {id:"o3", Customer:"Asha", Item:"chair", Quantity:1},
+    {id:"o4", Customer:"Cora", Item:"lamp", Quantity:3}
+  ];
+  const columns = ["Customer","Item","Quantity"];
+  const $ = id => document.getElementById(id);
+  function textCell(tag, value) {const el=document.createElement(tag); el.textContent=String(value); return el;}
+  function renderTable(id, rows, cols, selected=()=>false, changed=()=>false) {
+    const table=$(id), head=table.tHead, body=table.tBodies[0];
+    head.replaceChildren(); body.replaceChildren();
+    const hr=document.createElement("tr");
+    cols.forEach(c=>{const th=textCell("th",c);th.scope="col";hr.append(th);});head.append(hr);
+    rows.forEach((r,ri)=>{const tr=document.createElement("tr");cols.forEach(c=>{
+      const td=textCell("td",r[c]);if(selected(ri,c))td.classList.add("selected");if(changed(r,c))td.classList.add("changed");tr.append(td);
+    });body.append(tr);});
+  }
+  const levels={
+    cell:["A cell: one stored value","Selected: lamp in Asha's first order. A cell-level task might find a stored value matching a phrase."],
+    row:["A row: one order","Selected: Asha, lamp, 1. A row-level task might compare records or identify the same entity across sources."],
+    column:["A column: one attribute","Selected: Item, containing lamp, chair, chair, lamp. A column-level task might find the attribute matching a concept."],
+    table:["A table: a collection of records","Selected: all four orders and their named columns. A table-level task might find a relevant dataset."]
+  };
+  function setLevel(level) {
+    document.querySelectorAll("[data-level]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.level===level)));
+    renderTable("level-table",orders,columns,(r,c)=>level==="table"||(level==="row"&&r===0)||(level==="column"&&c==="Item")||(level==="cell"&&r===0&&c==="Item"));
+    $("level-title").textContent=levels[level][0];$("level-description").textContent=levels[level][1];
+  }
+  document.querySelectorAll("[data-level]").forEach(b=>b.addEventListener("click",()=>setLevel(b.dataset.level)));
+
+  let transform="original";
+  function variants() {
+    if(transform==="rows")return [orders[3],orders[1],orders[0],orders[2]];
+    if(transform==="shuffle")return orders.map((r,i)=>({...r,Item:["chair","lamp","lamp","chair"][i]}));
+    return orders;
+  }
+  const canonical=rows=>JSON.stringify(rows.map(r=>JSON.stringify(columns.map(c=>r[c]))).sort());
+  const marginals=rows=>JSON.stringify(columns.map(c=>rows.map(r=>JSON.stringify(r[c])).sort()));
+  function renderTransform() {
+    const after=variants(), cols=transform==="columns"?["Quantity","Customer","Item"]:columns;
+    document.querySelectorAll("[data-transform]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.transform===transform)));
+    renderTable("before-table",orders,columns);
+    renderTable("after-table",after,cols,()=>false,(r,c)=>orders.find(o=>o.id===r.id)[c]!==r[c]);
+    const customer=$("customer").value, count=rows=>rows.filter(r=>r.Customer===customer&&r.Item==="lamp").length;
+    const beforeCount=count(orders),afterCount=count(after),equal=canonical(orders)===canonical(after);
+    $("count-result").textContent=`${beforeCount} → ${afterCount}`;
+    $("relation-result").textContent=equal?"Same records":"Different records";
+    $("marginal-result").textContent=marginals(orders)===marginals(after)?"Same collections":"Different collections";
+    $("change-description").textContent=transform==="shuffle"?"Four item cells changed: Asha's first order lamp → chair; Ben chair → lamp; Asha's second order chair → lamp; Cora lamp → chair. Customer and quantity values stayed attached to their rows.":transform==="rows"?"Whole records moved; each customer, item, and quantity stayed together.":transform==="columns"?"Columns moved with their names. Each record keeps the same facts.":"No transformation applied. Both views show the original orders.";
+    $("structure-takeaway").textContent=equal?"The records are unchanged. Display order alone does not change this relation.":beforeCount===afterCount?"The records changed, but this query's answer did not. Equal answers to one query do not prove equal tables.":"The column values are the same collections, but their relationships changed—and so did this query's answer.";
+  }
+  document.querySelectorAll("[data-transform]").forEach(b=>b.addEventListener("click",()=>{transform=b.dataset.transform;renderTransform();}));
+  $("customer").addEventListener("change",renderTransform);
+
+  const candidates={
+    variant:{title:"ArcSound Mini 2, 64 GB, black",summary:"Same brand and series; a different capacity.",values:["ArcSound","Mini 2","64 GB","Black"],label:"Example label: different product variant. Capacity is 64 GB rather than 32 GB. Similar wording does not establish identity."},
+    match:{title:"AS Mini2 black 32GB",summary:"Different wording for the same declared variant.",values:["ArcSound","Mini 2","32 GB","Black"],label:"Example label: same product variant. This synthetic case explicitly declares a shared identity; matching visible attributes alone is not a universal guarantee for real records."},
+    unknown:{title:"ArcSound Mini 2, black",summary:"Capacity is absent; the available evidence is incomplete.",values:["ArcSound","Mini 2","Not provided","Black"],label:"Example label: unresolved. Capacity is missing, and no identity annotation is supplied. Unknown does not mean nonmatch."}
+  };
+  function renderCandidate() {
+    const candidate=candidates[$("candidate").value];$("candidate-title").textContent=candidate.title;$("candidate-summary").textContent=candidate.summary;
+    const body=$("product-table").tBodies[0];body.replaceChildren();
+    ["Brand","Model","Capacity","Finish"].forEach((attribute,i)=>{const tr=document.createElement("tr"),th=textCell("th",attribute);th.scope="row";tr.append(th,textCell("td",["ArcSound","Mini 2","32 GB","Black"][i]),textCell("td",candidate.values[i]));body.append(tr);});
+    $("identity-answer").hidden=true;$("identity-answer").textContent=candidate.label;$("reveal-identity").setAttribute("aria-expanded","false");
+  }
+  $("candidate").addEventListener("change",renderCandidate);
+  $("reveal-identity").addEventListener("click",()=>{$("identity-answer").hidden=false;$("reveal-identity").setAttribute("aria-expanded","true");});
+
+  const actual=[100,200,300,400], predA=[100,150,250,350],predB=[110,210,290,390];
+  const rmse=pred=>Math.sqrt(pred.reduce((sum,p,i)=>sum+(p-actual[i])**2,0)/actual.length);
+  const money=n=>`$${n.toFixed(2)}`;
+  let targetRevealed=false;
+  function renderPrediction() {
+    const i=Number($("prediction-row").value),ea=Math.abs(predA[i]-actual[i]),eb=Math.abs(predB[i]-actual[i]);
+    $("prediction-a").textContent=money(predA[i]);$("prediction-b").textContent=money(predB[i]);
+    $("error-a").textContent=targetRevealed?money(ea):"Hidden";$("error-b").textContent=targetRevealed?money(eb):"Hidden";
+    $("target-answer").hidden=!targetRevealed;$("target-answer").textContent=`Observed target: ${money(actual[i])}. ${ea<eb?"A is closer on this record.":"B is closer on this record."}`;
+    $("reveal-target").setAttribute("aria-expanded",String(targetRevealed));
+    $("rmse-a").textContent=money(rmse(predA));$("rmse-b").textContent=money(rmse(predB));
+    $("error-bars").hidden=!targetRevealed;$("bars-prompt").hidden=targetRevealed;
+    $("bar-a").style.width=`${ea/50*100}%`;$("bar-b").style.width=`${eb/50*100}%`;
+    $("bar-a-label").textContent=money(ea);$("bar-b-label").textContent=money(eb);
+    $("prediction-takeaway").textContent=!targetRevealed?"Compare a single example with the complete evaluation set before choosing a pipeline.":ea<eb?"A wins on this record. B has lower aggregate error across all four. One example does not establish overall accuracy.":"B is closer on this record and has lower aggregate error on this declared set. That still does not guarantee accuracy on every future record.";
+  }
+  $("prediction-row").addEventListener("change",()=>{targetRevealed=false;renderPrediction();});
+  $("reveal-target").addEventListener("click",()=>{targetRevealed=true;renderPrediction();});
+  setLevel("row");renderTransform();renderCandidate();renderPrediction();
+</script>
+</body>
+</html>

@@ -7,6 +7,22 @@
 
 A unified benchmark for systematically evaluating tabular embeddings across four representation levels: **cell**, **row**, **column**, and **table**, using a diverse collection of tasks and datasets.
 
+## Optional: TEmBed Studio
+
+[TEmBed Studio](studio/README.md) is an interactive workbench for exploring tabular representations through data discovery, product matching, and prediction. It provides a guided UI, model-input inspection, controlled changes, and replayable evidence over bounded real-data scenarios. These experiments are distinct from full benchmark runs.
+
+From this repository’s root:
+
+```sh
+python3 studio/scripts/studio.py setup
+python3 studio/scripts/studio.py prepare
+python3 studio/scripts/studio.py run
+```
+
+Open **http://127.0.0.1:8000/**. Studio has its own locked Python environments and React build under `studio/`; installing or using it is optional and does not require the benchmark’s conda setup below. Setup needs Git, Python 3.12, uv, and Node/npm. Preparation downloads data/checkpoints and fits prediction artifacts. The reference platform is Apple Silicon macOS. See [Studio installation](studio/docs/installation.md) for requirements, storage, offline operation, and the optional TARTE comparison.
+
+The existing benchmark commands and model environments below remain available independently. Contributors changing shared serializers, metrics, or model adapters should also run the [Studio conformance checks](studio/CONTRIBUTING.md).
+
 ## Section 1: Benchmark Tasks
 
 | Level | Task | Description | # Datasets | Metric | Source |
@@ -177,6 +193,10 @@ python benchmark_src/results_processing/gather_results.py results/<benchmark_out
 │   ├── tasks/                            # one run_*_benchmark.py per task
 │   ├── utils/                            # metrics, result aggregation, etc.
 │   └── results_processing/              # gather_results.py, ranking, plots
+├── studio/                               # optional interactive workbench; independent environments and UI build
+│   ├── scripts/studio.py                 # setup, prepare, run, check, evaluate
+│   ├── ui/, api/, workers/               # frontend, local API, isolated model processes
+│   └── docs/                             # installation, provenance, validation, migration
 ├── run.sh                                # entry point — activates benchmark_env, dispatches multi-env runs
 ├── run_experiments.py                    # orchestrator (called by run.sh)
 ├── run_test_before_commit.sh

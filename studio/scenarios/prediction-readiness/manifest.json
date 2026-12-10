@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "kind": "scenario_specification",
+  "scenario_id": "prediction-readiness",
+  "benchmark_source": "../../benchmark-source.json",
+  "dataset": {
+    "dataset": "TabArena diamonds",
+    "version": "OpenML46923 v9 / task363631",
+    "task_id": 363631,
+    "target": "price",
+    "target_name": "price",
+    "target_column": "price",
+    "unit": "USD",
+    "feature_names": [
+      "carat",
+      "cut",
+      "color",
+      "clarity",
+      "depth",
+      "table",
+      "x",
+      "y",
+      "z"
+    ],
+    "license": "MIT License (OpenML dataset metadata)",
+    "license_url": "https://www.openml.org/d/46923",
+    "split": {
+      "task_id": 363631,
+      "dataset_id": 46923,
+      "dataset_version": 9,
+      "repeat": 0,
+      "fold": 0,
+      "sample": 0,
+      "seed": 42,
+      "official_training_count": 35960,
+      "official_test_count": 17980,
+      "scope": "Bounded Studio slice:2048 fitting+256 development+512 test. Not a full TabArena result.",
+      "source": "Published TabArena LinearModel raw artifact for task363631 repeat0/fold0; indices and all targets validated against OpenML46923v9 parquet. Direct OpenML split endpoint unavailable at acquisition."
+    },
+    "counts": {
+      "train": 2048,
+      "development": 256,
+      "test": 512
+    },
+    "limitations": [
+      "Bounded Studio slice:2048 fitting+256 development+512 test. Not a full TabArena result.",
+      "Targets are stored separately and never included in the serving table or model serialization.",
+      "A freely edited record has no observed target or measured per-record error.",
+      "Native predictor results describe complete prediction pipelines, not extracted embedding quality."
+    ]
+  },
+  "preparation": {
+    "source_lock": "../../studio_data/sources.lock.json",
+    "source_ids": [
+      "diamonds",
+      "diamonds-metadata",
+      "diamonds-task",
+      "diamonds-canonical-split"
+    ],
+    "generated_manifest": "<data_root>/prepared/prediction-readiness/manifest.json",
+    "artifact_paths": "Relative to the generated manifest directory."
+  },
+  "note": "Authored scenario specification. Preparation state, artifact hashes and measured recipes are generated outside source Git; this file does not assert local availability or completed measurements."
+}

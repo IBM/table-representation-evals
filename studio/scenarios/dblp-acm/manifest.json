@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "kind": "scenario_specification",
+  "scenario_id": "dblp-acm",
+  "benchmark_source": "../../benchmark-source.json",
+  "dataset": {
+    "dataset": "DBLP–ACM structured bibliographic matching",
+    "version": "DeepMatcher2018 experimental archive; SHA-pinned",
+    "license": "CC BY 4.0 for the Leipzig source; DeepMatcher experimental preprocessing attribution retained",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "original_source_url": "https://dbs.uni-leipzig.de/research/projects/benchmark-datasets-for-entity-resolution",
+    "experimental_source_url": "https://github.com/anhaidgroup/deepmatcher/blob/master/Datasets.md",
+    "candidate_scope": "All 4910 released source records, excluding self; cross-source candidates are the scenario default.",
+    "attributes": [
+      "title",
+      "authors",
+      "venue",
+      "year"
+    ],
+    "label_counts": {
+      "train": 7417,
+      "valid": 2473,
+      "test": 2473
+    },
+    "limitations": [
+      "Provided splits hold out pairs, not all records or known entity groups.",
+      "Unannotated pairs are unknown, not proven negatives.",
+      "Repeated attribute tuples and missing authors are retained from the experimental source.",
+      "The experimental source sides are compact collections of left/right tuples, not necessarily untouched original source exports.",
+      "The inspected experimental archive contains no separate license statement; retain the original source terms and both source attributions."
+    ],
+    "citation": "Hanna Köpcke, Andreas Thor, Erhard Rahm. Evaluation of Entity Resolution Approaches on Real-World Match Problems. PVLDB 3(1), 2010, 484–493."
+  },
+  "preparation": {
+    "source_lock": "../../studio_data/sources.lock.json",
+    "source_ids": [
+      "dblp-acm"
+    ],
+    "format": "record_csv_v1",
+    "records": {
+      "asset_id": "dblp-acm",
+      "prefix": "exp_data/",
+      "id_column": "id",
+      "attributes": [
+        "title",
+        "authors",
+        "venue",
+        "year"
+      ],
+      "source_names": {
+        "A": "DBLP",
+        "B": "ACM"
+      }
+    },
+    "generated_manifest": "<data_root>/prepared/dblp-acm/manifest.json",
+    "artifact_paths": "Relative to the generated manifest directory."
+  },
+  "note": "Authored dataset specification; local readiness and measurements are separate generated states."
+}
