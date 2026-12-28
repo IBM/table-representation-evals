@@ -1,5 +1,6 @@
 import requests
 import os
+from urllib.parse import urlsplit
 from tqdm import tqdm
 from pathlib import Path
 import zipfile
@@ -73,6 +74,17 @@ def download_file(filename):
             print(f"Already extracted, skipping: {filename}")
 
 
+def extract_github_repo(csv_url):
+    """Return "owner/repo" for a GitHub file URL, or None if the URL is not on github.com."""
+    try:
+        parsed_url = urlsplit(csv_url or "")
+    except ValueError:  # malformed host
+        return None
+    if parsed_url.hostname not in ("github.com", "www.github.com"):
+        return None
+    return "/".join(parsed_url.path.lstrip("/").split("/")[:2])
+
+
 def create_dataset(cfg):
     pass
 
@@ -103,9 +115,8 @@ def process_data():
             if b'gittables' in metadata:
                 gittables_meta = json.loads(metadata[b'gittables'].decode("utf-8"))
                 csv_url = gittables_meta.get("csv_url")
-                if csv_url and "github.com" in csv_url:
-                    repo = "/".join(csv_url.split("github.com/")[1].split("/")[:2])
-                else:
+                repo = extract_github_repo(csv_url)
+                if not repo:
                     # fallback to asset_id or ZIP file
                     repo = gittables_meta.get("asset_id", "<fallback>")
 
